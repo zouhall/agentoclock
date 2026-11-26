@@ -35,8 +35,12 @@ LONG_RUN = re.compile(r"[A-Za-z0-9+/=_\-]{32,}")
 
 
 def _long_run(m: "re.Match[str]") -> str:
+    """Mask hex runs and token-like runs. Keep plain words and paths, which have no digits and one case."""
     s = m.group(0)
-    return MASK if re.search(r"\d", s) and re.search(r"[A-Za-z]", s) else s
+    hexy = re.fullmatch(r"[0-9a-fA-F]+", s)
+    digits_and_letters = re.search(r"\d", s) and re.search(r"[A-Za-z]", s)
+    mixed_case = re.search(r"[a-z]", s) and re.search(r"[A-Z]", s) and "/" not in s
+    return MASK if hexy or digits_and_letters or mixed_case else s
 
 
 def redact(text: str) -> str:

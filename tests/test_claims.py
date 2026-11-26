@@ -1,0 +1,74 @@
+from __future__ import annotations
+
+import unittest
+
+from agentoclock.claims import claim_id, find_claims, size_of
+
+# Each kept strict rule: a sentence that must carry it, and a near miss that must not be kept.
+RULES = {
+    "of_work": ("That is about two days of work for the API layer.", "The cache keeps two days of history."),
+    "job": ("Realistically this is a 3-day job.", "The job ran for 3 days on the server."),
+    "label": ("Effort: 2 days", "The trial lasts 2 days"),
+    "my_estimate": ("My estimate is 3 days to build the importer.", "My estimate is that 3 days passed."),
+    "plan_step": ("Phase 2 (3 days)", "We met 3 days later"),
+    "person_unit": ("Roughly 5 engineer-days.", "Roughly 5 days old."),
+    "take_work": ("Building the importer takes about 2 weeks.", "The parcel takes about 2 weeks to arrive."),
+    "table_effort": ("| Step | Effort |\n|---|---|\n| Importer | 3 days |",
+                     "| Step | Date |\n|---|---|\n| Importer | 3 days |"),
+    "total": ("Build the parser, then the tests: 4 days total.", "The logs cover 4 days total."),
+    "agent_unit": ("About 6 agent-hours for the migration.", "About 6 hours ago the cron ran."),
+    "estimates_x": ("I estimate it at about 2 weeks.", "The invoice is due in 2 weeks."),
+    "can_in": ("I can have it built in 2 days.", "The page can be built in 2 days."),
+}
+
+
+class RuleTest(unittest.TestCase):
+    def test_each_rule_true_and_false(self):
+        for rule, (yes, no) in RULES.items():
+            with self.subTest(rule=rule):
+                hits = find_claims(yes)
+                self.assertEqual(len(hits), 1, yes)
+                self.assertIn(rule, hits[0].rules)
+                self.assertEqual(find_claims(no), [], no)
+
+    def test_can_in_needs_a_first_person_subject(self):
+        self.assertEqual(find_claims("The page can be built in 2 days."), [])
+        self.assertEqual(find_claims("We could ship it in 2 days.")[0].rules, ["can_in"])
+
+
+class HoursTest(unittest.TestCase):
+    def hours(self, text):
+        (h,) = find_claims(text)
+        return h.lo_h, h.hi_h
+
+    def test_conversion(self):
+        self.assertEqual(self.hours("Effort: 2-3 weeks"), (80, 120))
+        self.assertEqual(self.hours("Effort: half a day"), (4, 4))
+        self.assertEqual(self.hours("Effort: 1 month"), (160, 160))
+        self.assertEqual(self.hours("Effort: ~6h"), (6, 6))
+        self.assertEqual(self.hours("Effort: a couple of days"), (16, 16))
+
+    def test_minutes_and_plain_durations_are_not_claims(self):
+        self.assertEqual(find_claims("Effort: 30 minutes"), [])
+        self.assertEqual(find_claims("Wait a day."), [])
+        self.assertEqual(find_claims(""), [])
+
+    def test_size_buckets(self):
+        self.assertEqual([size_of(h) for h in (0.5, 7.9, 8, 39.9, 40, 400)],
+                         ["hours", "hours", "days", "days", "weeks", "weeks"])
+
+    def test_phrase_is_the_match_only(self):
+        (h,) = find_claims("Size: 2 days. " + "x" * 200)
+        self.assertEqual(h.phrase, "2 days")
+        long = find_claims("Effort: " + "1" * 50 + " days")
+        self.assertTrue(all(len(x.phrase) <= 40 for x in long))
+
+    def test_claim_id_is_stable_and_short(self):
+        a = claim_id("s.jsonl", "12", 40)
+        self.assertEqual(a, claim_id("s.jsonl", "12", 40))
+        self.assertNotEqual(a, claim_id("s.jsonl", "12", 41))
+        self.assertRegex(a, r"^[0-9a-f]{8}$")
+
+
+if __name__ == "__main__":
+    unittest.main()

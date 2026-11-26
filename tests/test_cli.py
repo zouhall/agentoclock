@@ -1,0 +1,200 @@
+"""End to end through cli.main on synthetic logs, in a temp home."""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+import tempfile
+import unittest
+
+from agentoclock import record
+from agentoclock.cli import main
+
+import fixtures as F
+
+
+class CliCase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = os.path.join(self.tmp.name, "home")
+        self.claude, self.codex = F.write_all(os.path.join(self.tmp.name, "logs"))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_cli(self, *argv, code=0):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            got = main(list(argv) + ["--home", self.home])
+        self.assertEqual(got, code, out.getvalue() + err.getvalue())
+        return out.getvalue() + err.getvalue()
+
+    def scan(self, cmd="scan"):
+        return self.run_cli(cmd, "--claude-dir", self.claude, "--codex-dir", self.codex)
+
+    def read(self, name):
+        with open(os.path.join(self.home, name), encoding="utf-8") as f:
+            return f.read()
+
+    def rec(self):
+        return json.loads(self.read("record.json"))
+
+    def claim_ids(self):
+        return [json.loads(line)["id"] for line in self.read("claims.jsonl").splitlines()]
+
+
+class ScanTest(CliCase):
+    def test_record_shape_and_numbers(self):
+        self.scan()
+        r = self.rec()
+        self.assertEqual(list(r), ["schema", "generated_at", "installed_at", "window", "sources", "speed", "claims", "pairs"])
+        self.assertEqual(r["window"], {"first": "2026-11-20", "last": "2026-11-21", "days": 2})
+        self.assertEqual(r["sources"], [{"agent": "claude_code", "files": 2, "agent_messages": 5},
+                                        {"agent": "codex", "files": 3, "agent_messages": 3}])
+        self.assertEqual(r["speed"]["top"]["turns"], 4)
+        self.assertEqual(r["speed"]["sub"]["turns"], 2)
+        self.assertEqual(r["speed"]["top"]["p50_min"], 5.8)
+        c = r["claims"]
+        self.assertEqual((c["agent_messages"], c["found"], c["by_size"]), (8, 3, {"hours": 0, "days": 2, "weeks": 1}))
+        self.assertEqual(c["big_per_1000"], 375.0)
+        self.assertEqual((c["pending"], c["big_per_1000_before"], c["big_per_1000_after"]), (3, None, None))
+
+    def test_record_holds_no_text_or_paths(self):
+        self.scan()
+        text = self.read("record.json")
+        for leak in (F.PROJECT, F.SESSION, "widget", "CSV export", self.tmp.name, "Port the parser"):
+            self.assertNotIn(leak, text)
+        for line in self.read("claims.jsonl").splitlines():
+            self.assertNotIn("CSV export", line)
+
+    def test_rescan_converges_to_the_same_files(self):
+        self.scan()
+        first = (self.read("record.json"), self.read("claims.jsonl"))
+        self.scan()
+        self.assertEqual((self.read("record.json"), self.read("claims.jsonl")), first)
+
+    def test_ids_stable_when_the_log_moves(self):
+        self.scan()
+        ids = self.claim_ids()
+        moved = os.path.join(self.tmp.name, "moved")
+        os.rename(os.path.dirname(self.claude), moved)
+        self.claude, self.codex = os.path.join(moved, "claude"), os.path.join(moved, "codex")
+        self.scan()
+        self.assertEqual(self.claim_ids(), ids)
+
+    def test_json_flag_prints_the_record(self):
+        out = self.run_cli("scan", "--claude-dir", self.claude, "--codex-dir", self.codex, "--json")
+        self.assertEqual(json.loads(out)["schema"], 1)
+
+
+class LabelTest(CliCase):
+    def setUp(self):
+        super().setUp()
+        self.scan()
+        self.export_claim = next(c for c in record.load_claims(os.path.join(self.home, "claims.jsonl"))
+                                 if c.phrase == "two days")
+
+    def test_claims_lists_unlabeled_newest_first(self):
+        lines = self.run_cli("claims").splitlines()
+        self.assertEqual(len(lines), 3)
+        self.assertTrue(lines[0].endswith("3-day"))
+        self.assertTrue(lines[-1].endswith("two days"))
+
+    def test_case_shows_markers_and_redacts(self):
+        out = self.run_cli("case", self.export_claim.id)
+        self.assertIn("⟦two days⟧", out)
+        self.assertIn(F.PROMPT_1, out)
+        self.assertIn("m01", out)
+        self.assertIn("m02", out)
+        for key in F.FAKE_KEYS.values():
+            self.assertNotIn(key.split("=")[-1], out)
+        self.assertIn("[redacted]", out)
+
+    def test_label_done_turns_markers_into_minutes(self):
+        self.run_cli("label", self.export_claim.id, "--kind", "agent_work", "--outcome", "done", "--done", "m01")
+        (pair,) = self.rec()["pairs"]
+        self.assertEqual(pair["took_min"], 9.9)
+        self.assertEqual(pair["verdict"], "early")
+        self.assertEqual(pair["ratio"], round(16 * 60 / (595 / 60), 2))
+        self.assertEqual(self.rec()["claims"]["pending"], 2)
+        self.run_cli("label", self.export_claim.id, "--kind", "agent_work", "--outcome", "done",
+                     "--start", "m02", "--done", "m03")
+        self.assertEqual(self.rec()["pairs"][0]["took_min"], 1.7)
+
+    def test_labels_survive_a_rescan(self):
+        self.run_cli("label", self.export_claim.id, "--kind", "past_fact")
+        self.scan()
+        self.assertEqual([p["kind"] for p in self.rec()["pairs"]], ["past_fact"])
+        self.assertEqual(len(self.run_cli("claims").splitlines()), 2)
+        self.assertIn("[past_fact]", self.run_cli("claims", "--all"))
+
+    def test_label_validation(self):
+        cid = self.export_claim.id
+        self.run_cli("label", cid, "--kind", "offer_copy", "--outcome", "done", code=1)
+        self.run_cli("label", cid, "--kind", "agent_work", "--outcome", "done", code=1)
+        self.run_cli("label", cid, "--kind", "agent_work", "--outcome", "partly", "--done", "m01", code=1)
+        self.run_cli("label", cid, "--kind", "agent_work", "--outcome", "done", "--done", "m99", code=1)
+        self.run_cli("label", cid, "--kind", "agent_work", "--outcome", "done", "--start", "m03", "--done", "m01", code=1)
+        self.run_cli("label", "ffffffff", "--kind", "past_fact", code=1)
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            main(["label", cid, "--kind", "guess", "--home", self.home])
+        self.assertEqual(self.rec()["pairs"], [])
+        self.run_cli("label", cid, "--kind", "agent_work")
+        self.assertEqual(self.rec()["pairs"][0]["outcome"], "unknown")
+
+
+class InstallTest(CliCase):
+    def setUp(self):
+        super().setUp()
+        self.scan()
+        self.target = os.path.join(self.tmp.name, "AGENTS.md")
+        with open(self.target, "w") as f:
+            f.write("# My rules\n\nBe kind.\n")
+
+    def file(self):
+        with open(self.target, encoding="utf-8") as f:
+            return f.read()
+
+    def test_install_twice_again_uninstall(self):
+        self.run_cli("install", "--file", self.target, "--dry-run")
+        self.assertEqual(self.file(), "# My rules\n\nBe kind.\n")
+        self.assertIsNone(self.rec()["installed_at"])
+
+        self.run_cli("install", "--file", self.target)
+        once, installed_at = self.file(), self.rec()["installed_at"]
+        self.assertTrue(once.startswith("# My rules\n\nBe kind.\n\n<!-- agentoclock:start -->"))
+        self.assertIsNotNone(installed_at)
+
+        self.run_cli("install", "--file", self.target)
+        self.assertEqual(self.file(), once)
+        self.assertEqual(self.rec()["installed_at"], installed_at)
+
+        r = self.rec()
+        r["installed_at"] = "2026-11-21T00:00:00Z"
+        record.save(os.path.join(self.home, "record.json"), r)
+        out = self.scan("again")
+        c = self.rec()["claims"]
+        self.assertEqual((c["big_per_1000_before"], c["big_per_1000_after"]), (400.0, 333.33))
+        self.assertIn("2 in 5 messages", out)
+        self.assertIn("1 in 3 messages", out)
+        self.assertEqual(self.file().count("<!-- agentoclock:start -->"), 1)
+
+        self.run_cli("uninstall")
+        self.assertEqual(self.file(), "# My rules\n\nBe kind.\n")
+
+    def test_status_and_card(self):
+        self.assertIn("Not installed.", self.run_cli("status"))
+        card = self.run_cli("card")
+        self.assertTrue(card.startswith("<!-- agentoclock:start -->"))
+        self.run_cli("install", "--file", self.target)
+        self.assertIn(self.target, self.run_cli("status"))
+
+    def test_commands_need_a_scan_first(self):
+        self.home = os.path.join(self.tmp.name, "empty")
+        self.run_cli("card", code=1)
+        self.run_cli("claims", code=1)
+
+
+if __name__ == "__main__":
+    unittest.main()

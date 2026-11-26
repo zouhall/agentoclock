@@ -1,0 +1,96 @@
+from __future__ import annotations
+
+import os
+import tempfile
+import unittest
+
+from agentoclock import sources as S
+
+import fixtures as F
+
+
+class ClaudeTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = F.write_claude(self.tmp.name)
+        self.files = S.discover({S.CLAUDE: [self.root]})
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def top(self):
+        main = next(f for f in self.files if "/subagents/" not in f.path)
+        return S.streams(S.read_file(main))["top"]
+
+    def test_prompt_versus_tool_result_and_meta(self):
+        kinds = [(int(m.ts - F.BASE.timestamp()), m.kind) for m in self.top()]
+        self.assertEqual(kinds, [
+            (0, "prompt"), (5, "reply"), (10, "tool"), (20, "tool"), (25, "meta"), (30, "tool"), (40, "tool"),
+            (600, "reply"), (700, "meta"), (3600, "prompt"), (3660, "meta"), (3700, "reply"), (3800, "meta"),
+            (7200, "prompt"), (7230, "reply"),
+        ])
+
+    def test_turn_spans_tool_calls_and_ignores_notifications(self):
+        turns = S.build_turns(S.CLAUDE, "top", self.top())
+        self.assertEqual([round(t.seconds) for t in turns], [600, 100, 30])
+        self.assertEqual(turns[0].model, "claude-opus-5-5")
+
+    def test_subagent_transcript_is_its_own_lane(self):
+        sub = next(f for f in self.files if "/subagents/" in f.path)
+        by = S.streams(S.read_file(sub))
+        self.assertEqual(list(by), ["sub"])
+        self.assertEqual([round(t.seconds) for t in S.build_turns(S.CLAUDE, "sub", by["sub"])], [120])
+
+    def test_inline_sidechain_lines_are_lane_sub(self):
+        path = os.path.join(self.tmp.name, "inline.jsonl")
+        F._write(path, [F.c_user(0, "go"), F.c_user(1, "sub task", side=True), F.c_asst(9, "sub done", side=True),
+                        F.c_asst(20, "top done")])
+        by = S.streams(S.read_claude(path))
+        self.assertEqual([round(t.seconds) for t in S.build_turns(S.CLAUDE, "top", by["top"])], [20])
+        self.assertEqual([round(t.seconds) for t in S.build_turns(S.CLAUDE, "sub", by["sub"])], [8])
+
+    def test_discover_dedupes_symlinked_roots(self):
+        twin = os.path.join(self.tmp.name, "twin")
+        os.makedirs(twin)
+        os.symlink(os.path.join(self.root, "projects"), os.path.join(twin, "projects"))
+        files = S.discover({S.CLAUDE: [self.root, twin]})
+        self.assertEqual(len(files), 2)
+
+
+class CodexTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.files = S.discover({S.CODEX: [F.write_codex(self.tmp.name)]})
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def read(self, tag):
+        return S.read_file(next(f for f in self.files if tag in f.path))
+
+    def test_instructions_are_meta_and_turn_spans_tools(self):
+        by = S.streams(self.read("aaaa"))
+        msgs = by["top"]
+        self.assertEqual([m.kind for m in msgs if m.role == "user" and m.kind != "tool"],
+                         ["meta", "meta", "meta", "prompt"])
+        turns = S.build_turns(S.CODEX, "top", msgs)
+        self.assertEqual([round(t.seconds) for t in turns], [1200])
+        self.assertEqual(turns[0].model, "gpt-6")
+
+    def test_guardian_subagent_is_skipped_and_review_is_sub(self):
+        self.assertEqual(self.read("bbbb"), [])
+        by = S.streams(self.read("cccc"))
+        self.assertEqual([round(t.seconds) for t in S.build_turns(S.CODEX, "sub", by["sub"])], [90])
+
+
+class TimestampTest(unittest.TestCase):
+    def test_formats(self):
+        base = S.parse_ts("2026-11-20T10:00:00Z")
+        self.assertEqual(S.parse_ts("2026-11-20T10:00:00.250Z"), base + 0.25)
+        self.assertEqual(S.parse_ts("2026-11-20T12:00:00+02:00"), base)
+        self.assertEqual(S.parse_ts("2026-11-20T10:00:00.123456789Z"), base + 0.123456789)
+        self.assertIsNone(S.parse_ts("yesterday"))
+
+
+if __name__ == "__main__":
+    unittest.main()

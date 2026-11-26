@@ -1,0 +1,104 @@
+from __future__ import annotations
+
+import os
+import tempfile
+import unittest
+
+from agentoclock import block
+
+
+def rec(sub_turns=25, pairs=()):
+    return {
+        "generated_at": "2026-11-26T10:00:00Z",
+        "speed": {"top": {"turns": 100, "p50_min": 1.4, "p90_min": 10.8},
+                  "sub": {"turns": sub_turns, "p50_min": 6.0, "p90_min": 130.0}},
+        "pairs": list(pairs),
+    }
+
+
+def done(size, took):
+    return {"size": size, "outcome": "done", "took_min": took}
+
+
+class RenderTest(unittest.TestCase):
+    def test_durations(self):
+        cases = {8: "8 min", 1.4: "1.4 min", 114: "1.9 h", 60: "1 h", 3024: "2.1 days", 1440: "1 day", 0.04: "0 min"}
+        for minutes, text in cases.items():
+            self.assertEqual(block.fmt_duration(minutes), text)
+
+    def test_block_lines(self):
+        text = block.render(rec())
+        self.assertTrue(text.startswith(block.START + "\n## Agent O'Clock: your record on this machine (updated 2026-11-26)"))
+        self.assertTrue(text.endswith(block.END))
+        self.assertIn("- A turn takes 1.4 min at the median. 90% finish in under 10.8 min.", text)
+        self.assertIn("- A subagent run takes 6 min at the median. 90% finish in under 2.2 h.", text)
+        self.assertNotIn("Jobs sized", text)
+
+    def test_conditional_lines(self):
+        self.assertNotIn("subagent run", block.render(rec(sub_turns=19)))
+        pairs = [done("days", 10), done("weeks", 2900), done("days", 120), done("hours", 8), done("hours", 30),
+                 {"size": "hours", "outcome": "partly", "took_min": None}]
+        text = block.render(rec(pairs=pairs))
+        self.assertIn("- Jobs sized in days took 10 min to 2 days (3 finished jobs).", text)
+        self.assertNotIn("Jobs sized in hours", text)
+        text = block.render(rec(pairs=pairs + [done("hours", 200)]))
+        self.assertIn("- Jobs sized in hours took 8 min to 3.3 h (3 finished jobs).", text)
+
+
+class InstallTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self.tmp.name, "CLAUDE.md")
+        self.block = block.render(rec())
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def put(self, data: bytes):
+        with open(self.path, "wb") as f:
+            f.write(data)
+
+    def get(self) -> bytes:
+        with open(self.path, "rb") as f:
+            return f.read()
+
+    def test_uninstall_is_byte_identical(self):
+        originals = [b"", b"abc", b"abc\n", b"abc\n\n", b"# Rules\r\n\r\nBe kind.\r\n", "café\n".encode()]
+        for original in originals:
+            with self.subTest(original=original):
+                self.put(original)
+                self.assertIn(block.install(self.path, self.block), ("created", "appended"))
+                self.assertTrue(block.uninstall(self.path))
+                self.assertEqual(self.get(), original)
+
+    def test_install_is_idempotent_and_replaces_in_place(self):
+        self.put(b"top\n\n<!-- agentoclock:start -->\nold\n<!-- agentoclock:end -->\n\nbottom\n")
+        self.assertEqual(block.install(self.path, self.block), "replaced")
+        once = self.get()
+        self.assertTrue(once.startswith(b"top\n\n<!-- agentoclock:start -->\n## Agent"))
+        self.assertTrue(once.endswith(b"<!-- agentoclock:end -->\n\nbottom\n"))
+        self.assertEqual(block.install(self.path, self.block), "unchanged")
+        self.assertEqual(self.get(), once)
+
+    def test_missing_file_is_created(self):
+        self.assertEqual(block.install(self.path, self.block), "created")
+        self.assertEqual(self.get(), (self.block + "\n").encode())
+
+    def test_dry_run_writes_nothing(self):
+        self.put(b"keep\n")
+        self.assertEqual(block.install(self.path, self.block, dry_run=True), "appended")
+        self.assertEqual(self.get(), b"keep\n")
+
+    def test_symlink_stays_a_symlink(self):
+        real = os.path.join(self.tmp.name, "shared.md")
+        with open(real, "w") as f:
+            f.write("shared\n")
+        os.symlink(real, self.path)
+        block.install(self.path, self.block)
+        self.assertTrue(os.path.islink(self.path))
+        with open(real) as f:
+            self.assertIn(block.START, f.read())
+
+
+if __name__ == "__main__":
+    unittest.main()
