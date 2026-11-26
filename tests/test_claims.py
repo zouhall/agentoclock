@@ -51,6 +51,14 @@ class HoursTest(unittest.TestCase):
         self.assertEqual(self.hours("Effort: ~6h"), (6, 6))
         self.assertEqual(self.hours("Effort: a couple of days"), (16, 16))
 
+    def test_review_conversions(self):
+        self.assertEqual(self.hours("It's a weekend project."), (16, 16))
+        self.assertEqual(self.hours("Effort: an hour or two"), (1, 2))
+        self.assertEqual(self.hours("That is a day or two of work."), (8, 16))
+        self.assertEqual(self.hours("Effort: 1,000 hours"), (1000, 1000))
+        self.assertEqual(self.hours("Effort: 1,5 days"), (12, 12))
+        self.assertEqual(find_claims("Effort: an hour or two")[0].phrase, "an hour or two")
+
     def test_minutes_and_plain_durations_are_not_claims(self):
         self.assertEqual(find_claims("Effort: 30 minutes"), [])
         self.assertEqual(find_claims("Wait a day."), [])

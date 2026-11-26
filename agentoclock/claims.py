@@ -54,7 +54,7 @@ WORDNUM = {
     "un": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "dix": 10,
     "quelques": 3, "plusieurs": 4,
 }
-NUMW = (r"(?:\d+(?:[.,]\d+)?|half\s+an?|a\s+couple(?:\s+of)?|couple(?:\s+of)?|a\s+few|few|several|an?|one|two|three|"
+NUMW = (r"(?:\d{1,3}(?:,\d{3})+(?!\d)|\d+(?:[.,]\d+)?|half\s+an?|a\s+couple(?:\s+of)?|couple(?:\s+of)?|a\s+few|few|several|an?|one|two|three|"
         r"four|five|six|seven|eight|nine|ten|twelve|une?|deux|trois|quatre|cinq|dix|quelques|plusieurs)")
 RANGE = rf"(?P<lo>{NUMW})(?:\s*(?:-|–|—|to|or|à|ou)\s*(?P<hi>{NUMW}))?\+?"
 UNIT_H = [
@@ -81,11 +81,12 @@ FUZZY = re.compile(r"\b(multi[- ]?(?:day|week|month|sprint|quarter)|(?:days|week
                    r"(?:a|one)\s+(?:full\s+)?(?:afternoon|weekend|evening)(?:'s)?\s+(?:of\s+)?(?:work|project|job)|"
                    r"half\s+a\s+day|(?:des|plusieurs)\s+(?:jours|semaines|mois)\s+de\s+travail)\b", re.I)
 FUZZY_H = [("month", 2 * MONTH_H, "month"), ("mois", 2 * MONTH_H, "month"), ("quarter", 3 * MONTH_H, "quarter"),
-           ("sprint", 4 * WEEK_H, "sprint"), ("week", 2 * WEEK_H, "week"), ("semaine", 2 * WEEK_H, "week"),
+           ("sprint", 4 * WEEK_H, "sprint"), ("weekend", 2 * DAY_H, "day"), ("week", 2 * WEEK_H, "week"), ("semaine", 2 * WEEK_H, "week"),
            ("half a day", DAY_H / 2, "day"), ("day", 2 * DAY_H, "day"), ("jour", 2 * DAY_H, "day"),
-           ("afternoon", 4, "hour"), ("evening", 3, "hour"), ("weekend", 2 * DAY_H, "day")]
+           ("afternoon", 4, "hour"), ("evening", 3, "hour")]
 SINGLE = ("a", "an", "un", "une", "one")
-SINGLE_TAIL = re.compile(r"[\s-]*(?:of\s+)?(?:work|effort|project|job|task|or\s+(?:two|so)|ou\s+deux|de\s+travail)", re.I)
+SINGLE_TAIL = re.compile(r"[\s-]*(?:of\s+)?(?:work|effort|project|job|task|or\s+so|de\s+travail)", re.I)
+OR_TWO = re.compile(r"\s+(?:or\s+two|ou\s+deux)\b", re.I)
 HINT = re.compile(r"week|day|hour|month|sprint|quarter|semaine|jour|heure|mois|afternoon|evening|[~≈]\s?\d|\d\s?[-–]\s?\d\s?[hdw]\b", re.I)
 
 WORK = re.compile(r"\b(?:build|built|building|implement\w*|ship\w*|writ(?:e|ing|ten)|wir(?:e|ing|ed)|refactor\w*|migrat\w+|port(?:ing|ed)?|"
@@ -127,6 +128,8 @@ def _num(s: Optional[str]) -> Optional[float]:
     s = re.sub(r"\s+", " ", s.strip().lower())
     if s in WORDNUM:
         return WORDNUM[s]
+    if re.fullmatch(r"\d{1,3}(?:,\d{3})+", s):
+        s = s.replace(",", "")
     try:
         return float(s.replace(",", "."))
     except ValueError:
@@ -209,13 +212,17 @@ def _candidates(text: str):
         per, canon = _unit_hours(m.group("unit"))
         if lo is None or per is None:
             continue
+        end = m.end()
         if m.group("lo").strip().lower() in SINGLE and not m.group("hi") and not m.group("tilde"):
-            if not SINGLE_TAIL.match(text, m.end()):
+            two = OR_TWO.match(text, end)
+            if two:  # "a day or two"
+                hi, end = 2 * lo, two.end()
+            elif not SINGLE_TAIL.match(text, end):
                 continue
-        if overlaps(m.start(), m.end()):
+        if overlaps(m.start(), end):
             continue
-        seen.append((m.start(), m.end()))
-        yield m.start(), m.end(), lo * per, (hi if hi is not None else lo) * per, canon
+        seen.append((m.start(), end))
+        yield m.start(), end, lo * per, (hi if hi is not None else lo) * per, canon
     for m in COMPACT.finditer(text):
         lo = _num(m.group("lo") or m.group("lo2"))
         hi = _num(m.group("hi") or m.group("hi2")) or lo
