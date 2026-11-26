@@ -184,6 +184,8 @@ What we add is the look backward. Agent O'Clock pairs the estimates an agent alr
 - **Most people will have few pairs.** Six weeks of heavy use gave us 22. Your receipt leads with speed when pairs are thin.
 - **The check is a judgment.** A model decides where a job started and finished. Different checkers can disagree.
 - **The patterns are English.** An estimate in another language is missed.
+- **About half of the matches are not estimates.** They are past facts, thresholds, or quotes. The check removes them.
+- **The tool cannot follow work into another session.** When a job moves to a new session or to another agent, its estimate stays unknown.
 - **Claude Code and Codex only**, for now.
 - **Sessions that an orchestrator starts count as top-level turns.** Only the agent's own subagents count as subagent runs.
 

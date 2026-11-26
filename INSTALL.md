@@ -32,11 +32,11 @@ It reads the Claude Code logs (`~/.claude*/projects`) and the Codex logs (`~/.co
 
 Show the person the summary that `scan` printed. Say in one or two sentences what stands out, such as the median turn time and how many estimates were found.
 
-The summary sorts estimates by size. One working day counts as 8 hours, so "8 to 12 hours" lands in `days`. The counts are raw matches. Step 4 checks them.
+The summary counts estimates by size. One working day counts as 8 hours, so "8 to 12 hours" lands in `days`. The counts are raw matches. Step 4 checks them.
 
 ## 4. Label the estimates
 
-Run `agentoclock claims --limit 12`. It lists estimates nobody has labeled yet. The list takes one estimate per message and rotates through the days, so 12 labels cover many days. Estimates from the last 24 hours come last, because the log does not show yet how they ended.
+Run `agentoclock claims --limit 12`. It lists estimates nobody has labeled yet. The list takes one estimate per message and rotates through the days, so 12 labels cover many days. A message that already has a label is not listed again until the others are done. Estimates from the last 24 hours come last, because the log does not show yet how they ended.
 
 For each id:
 
@@ -48,9 +48,9 @@ For each id:
 |---|---|
 | `agent_work` | The agent says how long a piece of work takes, and an agent could do that work. |
 | `human_or_external` | The time belongs to people or outside parties: a client team, an app review, shipping, the person's own manual work. |
-| `offer_copy` | The estimate is repeated, not made: a quote of an earlier estimate, the person's own words, an example, or marketing and pricing text. |
+| `offer_copy` | The estimate is repeated, not made: a quote of an earlier estimate in a summary, the person's own words, an example, or marketing and pricing text. |
 | `past_fact` | Time already spent or elapsed, a data window, an age. |
-| `not_estimate` | Anything else. |
+| `not_estimate` | Anything else: a threshold or a pass-or-fail window, or a word that only looks like time. |
 
 | Outcome (only for `agent_work`) | Use it when |
 |---|---|
@@ -59,23 +59,29 @@ For each id:
 | `not_started` | It was never approved, or was dropped or deferred. |
 | `unknown` | The log does not say. |
 
-- `done` needs `--done mNN`. Pick the marker from the `case` timeline where the person or the agent confirmed the work was finished.
+- An estimate that a subagent made for coming work, and that the parent passes on, is `agent_work`.
+- `done` needs `--done mNN`. Pick the marker from the `case` timeline where the person or the agent confirmed that the work was finished. When the phrase covers one part of a longer job, pick the end of that part.
+- When the person ignored the offer and the session moved to other work, use `not_started`.
+- When the session ends right after the estimate, or the work moved to another session, use `unknown`. The tool cannot follow work into another session.
+- A long timeline is easier to search than to read: `agentoclock case <id> --more | grep -i -E "done|shipped|merged|deployed"`.
 - `--start mNN` is where the work began, such as the person's go-ahead. Leave it out when the agent started right after the estimate.
 - `--asked yes` when the person asked for the estimate. The default is `no`.
 - Do not guess. If the timeline does not show the work finishing, use `unknown`.
 - After each label, tell the person one line: the phrase, the kind, and the minutes if the job finished.
 
+When the 12 labels gave fewer than 3 finished jobs, offer to label 12 more. Stop after 24 either way. A receipt that leads with speed is a normal result.
+
 ## 5. Make the receipt
 
 Run `agentoclock receipt`. Show the person the text it prints and the image path.
 
-The receipt shows a said-and-took table once 3 estimates are labeled `done`. Before that, it leads with speed. If the first 12 labels gave fewer than 3 finished jobs, offer to label 12 more.
+The receipt lists every finished job with what the agent said, what the job took, and said divided by took. A value above 1 means the job was faster than the estimate. The headline counts finished jobs once there are 3. Before that, it leads with speed.
 
 ## 6. Ask before you install
 
 Run `agentoclock card` and show the person the block.
 
-Run `agentoclock install --dry-run`. It lists the instruction files it would change: one per Claude Code or Codex folder whose logs the scan read. Name those files to the person and ask if you may add the block to them. Only run `agentoclock install` after they say yes.
+Run `agentoclock install --dry-run`. It lists the instruction files it would change: one per Claude Code or Codex folder whose logs the scan read. Folders that share one linked file count once, and the output names the real file behind a link. Name those files to the person and ask if you may add the block to them. Only run `agentoclock install` after they say yes.
 
 The block sits between `<!-- agentoclock:start -->` and `<!-- agentoclock:end -->`. The rest of each file stays as it was. `agentoclock uninstall` removes it.
 
