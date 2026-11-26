@@ -104,6 +104,16 @@ class FalsePositiveTest(unittest.TestCase):
         for text in ("Uptime: 3 days", "Latest: 3 days ago", "Beta: 2 weeks", "Lifetime: 30 days", "Time: 3 days ago"):
             self.assertEqual(find_claims(text), [], text)
 
+    def test_a_strong_rule_keeps_an_estimate_after_a_staleness_word(self):
+        for text, rule in (("Replacing the old API client: about 2 days of work.", "of_work"),
+                           ("Per the spec: about 2 days of work", "of_work"),
+                           ("Phase 3 (the last one): about 3 days of work.", "plan_step"),
+                           ("It touches every page: about 2 days of work.", "of_work")):
+            with self.subTest(text=text):
+                (hit,) = find_claims(text)
+                self.assertIn(rule, hit.rules)
+        self.assertEqual(find_claims("The job ran for 3 days on the server, then sat idle."), [])
+
     def test_a_reminder_is_not_an_estimate(self):
         for text in ("I'll check back in 2 hours.", "I'll remind you in 3 days.",
                      "I'd suggest running agentoclock again in two weeks.", "We can see in two weeks whether it worked."):

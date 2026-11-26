@@ -127,6 +127,9 @@ S_TABLE_NOT = re.compile(r"\b(?:date|price|prix|cadence|frequency|age|since|wind
 # Which strict rules a claim must carry to be kept. can_in counts only with a first-person subject.
 KEEP = frozenset({"of_work", "label", "job", "my_estimate", "plan_step", "person_unit", "take_work",
                   "table_effort", "total", "agent_unit", "estimates_x", "it_takes"})
+# Rules that say outright that the phrase sizes work. A claim with one of them skips the staleness check, so
+# "Replacing the old API client: about 2 days of work" is kept although "old" comes before it.
+STRONG = frozenset({"of_work", "job", "my_estimate", "person_unit", "agent_unit", "estimates_x", "total", "plan_step"})
 FIRST_PERSON = re.compile(r"\b(?:I|we)\s*(?:can|could|will|would|'ll|'d|should)\b[^.]{0,80}$", re.I)
 STALE_BEFORE = re.compile(r"\b(?:ago|last|past|idle|old|sold|since|every|per|expire\w*|retention|trial)\b.{0,25}$", re.I)
 STALE_AFTER = re.compile(r"^\s*(?:ago|old|idle|trial|window|retention|limits?|caps?|quotas?|timeouts?)\b", re.I)
@@ -219,7 +222,7 @@ def _collapsed(s: str) -> str:
 def keep(text: str, start: int, end: int, rules: List[str]) -> bool:
     rs = set(rules)
     before = _collapsed(text[max(0, start - SNIP):start])
-    if STALE_BEFORE.search(before) or STALE_AFTER.search(text[end:end + 40]):
+    if not rs & STRONG and (STALE_BEFORE.search(before) or STALE_AFTER.search(text[end:end + 40])):
         return False
     return bool(rs & KEEP) or ("can_in" in rs and bool(FIRST_PERSON.search(before)))
 
