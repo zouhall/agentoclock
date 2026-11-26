@@ -31,6 +31,9 @@ class RuleTest(unittest.TestCase):
                 self.assertIn(rule, hits[0].rules)
                 self.assertEqual(find_claims(no), [], no)
 
+    def test_usage_limits_are_not_estimates(self):
+        self.assertEqual(find_claims("The worker stopped when the account hit its 5-hour limit while building."), [])
+
     def test_can_in_needs_a_first_person_subject(self):
         self.assertEqual(find_claims("The page can be built in 2 days."), [])
         self.assertEqual(find_claims("We could ship it in 2 days.")[0].rules, ["can_in"])

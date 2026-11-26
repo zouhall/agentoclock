@@ -118,7 +118,7 @@ KEEP = frozenset({"of_work", "label", "job", "my_estimate", "plan_step", "person
                   "table_effort", "total", "agent_unit", "estimates_x"})
 FIRST_PERSON = re.compile(r"\b(?:I|we)\s*(?:can|could|will|would|'ll|'d|should)\b[^.]{0,80}$", re.I)
 STALE_BEFORE = re.compile(r"\b(?:ago|last|past|idle|old|sold|since|every|per|expire\w*|retention|trial)\b.{0,25}$", re.I)
-STALE_AFTER = re.compile(r"^\s*(?:ago|old|idle|trial|window|retention)\b", re.I)
+STALE_AFTER = re.compile(r"^\s*(?:ago|old|idle|trial|window|retention|limits?|caps?|quotas?|timeouts?)\b", re.I)
 SNIP = 260
 
 
