@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+import time
 import unittest
 
-from agentoclock.claims import claim_id, find_claims, size_of
+from agentoclock.claims import Tables, claim_id, find_claims, size_of
 
 # Each kept strict rule: a sentence that must carry it, and a near miss that must not be kept.
 RULES = {
@@ -157,6 +158,22 @@ class IdentifierTest(unittest.TestCase):
     def test_an_identifier_after_dev_is_not_part_of_the_phrase(self):
         self.assertEqual(find_claims("That is weeks of dev_widget_portal_v2 work."), [])
         self.assertEqual([h.phrase for h in find_claims("That is weeks of development work.")], ["weeks of development"])
+
+
+class BigTableTest(unittest.TestCase):
+    def test_a_table_with_thousands_of_rows_takes_seconds_not_minutes(self):
+        text = "| Task | Effort |\n|---|---|\n" + "".join(f"| Task {i} | {i % 5 + 1}h |\n" for i in range(3000))
+        t0 = time.perf_counter()
+        hits = find_claims(text)
+        self.assertLess(time.perf_counter() - t0, 5.0)
+        self.assertEqual(len(hits), 3000)
+        self.assertEqual([(h.lo_h, h.rules) for h in hits[:2]], [(1, ["table_effort"]), (2, ["table_effort"])])
+
+    def test_the_header_is_the_first_row_of_the_table_that_holds_the_position(self):
+        text = "intro\n| A | Effort |\n|---|---|\n| x | 2h |\n\n| B |\n"
+        tables = Tables(text)
+        self.assertEqual([tables.header(text.index(s)) for s in ("intro", "| A", "|---", "| x", "| B")],
+                         [None, None, "| A | Effort |", "| A | Effort |", None])
 
 
 class NotTimeTest(unittest.TestCase):

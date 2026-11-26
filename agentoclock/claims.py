@@ -4,6 +4,7 @@ Hours are human working hours: a day is 8, a week 40, a month 160.
 """
 from __future__ import annotations
 
+import bisect
 import hashlib
 import re
 from typing import List, NamedTuple, Optional
@@ -157,7 +158,7 @@ def _unit_hours(u: str):
     return None, None
 
 
-def strict_rules(text: str, start: int, end: int, phrase: str) -> List[str]:
+def strict_rules(text: str, start: int, end: int, phrase: str, tables: "Tables") -> List[str]:
     """High-precision signs that the phrase states how long a piece of work takes."""
     before, after = text[max(0, start - 90):start], text[end:end + 70]
     ls = max(text.rfind(c, 0, start) for c in ".!?\n") + 1
@@ -188,25 +189,33 @@ def strict_rules(text: str, start: int, end: int, phrase: str) -> List[str]:
         r.append("it_takes")
     if S_IN.search(before) and S_CAN.search(sent) and WORK_VERB.search(sent):
         r.append("can_in")
-    head = table_header(text, start)
+    head = tables.header(start)
     if head and S_TABLE_HEAD.search(head) and not S_TABLE_NOT.search(head):
         r.append("table_effort")
     return r
 
 
-def table_header(text: str, pos: int) -> Optional[str]:
-    """The first row of the Markdown table whose body holds pos, or None."""
-    line_s = text.rfind("\n", 0, pos) + 1
-    if not text[line_s:line_s + 4].lstrip().startswith("|"):
-        return None
-    head, k = None, line_s
-    while k > 0:
-        ps = text.rfind("\n", 0, k - 1) + 1
-        pl = text[ps:k - 1]
-        if not pl.lstrip().startswith("|"):
-            break
-        head, k = pl, ps
-    return head
+class Tables:
+    """The Markdown tables of one text, read in one pass, so a table with thousands of rows is not read again for
+    each cell."""
+
+    def __init__(self, text: str):
+        self.lines = text.split("\n")
+        self.starts = [0]
+        self.first = []  # per line: the index of the first row of its table, or None outside a table
+        first = None
+        for i, line in enumerate(self.lines):
+            first = (i if first is None else first) if line.lstrip().startswith("|") else None
+            self.first.append(first)
+            self.starts.append(self.starts[-1] + len(line) + 1)
+
+    def header(self, pos: int) -> Optional[str]:
+        """The first row of the Markdown table whose body holds pos, or None."""
+        i = bisect.bisect_right(self.starts, pos) - 1
+        first = self.first[i]
+        if first is None or first == i or not self.lines[i][:4].lstrip().startswith("|"):
+            return None
+        return self.lines[first]
 
 
 def _single_unit_ok(text: str, start: int) -> bool:
@@ -227,11 +236,17 @@ def keep(text: str, start: int, end: int, rules: List[str]) -> bool:
     return bool(rs & KEEP) or ("can_in" in rs and bool(FIRST_PERSON.search(before)))
 
 
-def _candidates(text: str):
-    seen = []
+def _candidates(text: str, tables: Tables):
+    starts, ends = [], []  # the spans taken so far, sorted and apart
 
-    def overlaps(s, e):
-        return any(s < se and e > ss for ss, se in seen)
+    def take(s, e):
+        """Take the span from s to e unless an earlier candidate holds part of it."""
+        i = bisect.bisect_left(starts, e)
+        if i and ends[i - 1] > s:
+            return False
+        starts.insert(i, s)
+        ends.insert(i, e)
+        return True
 
     for m in QTY.finditer(text):
         lo, hi = _num(m.group("lo")), _num(m.group("hi"))
@@ -245,32 +260,28 @@ def _candidates(text: str):
                 hi, end = 2 * lo, two.end()
             elif not SINGLE_TAIL.match(text, end) and not _single_unit_ok(text, m.start()):
                 continue
-        if overlaps(m.start(), end):
+        if not take(m.start(), end):
             continue
-        seen.append((m.start(), end))
         yield m.start(), end, lo * per, (hi if hi is not None else lo) * per, canon
     for m in COMPACT.finditer(text):
         lo = _num(m.group("lo") or m.group("lo2"))
         hi = _num(m.group("hi") or m.group("hi2")) or lo
         per, canon = COMPACT_H[m.group("unit")]
-        if overlaps(m.start(), m.end()):
+        if not take(m.start(), m.end()):
             continue
-        seen.append((m.start(), m.end()))
         yield m.start(), m.end(), lo * per, hi * per, canon
     for m in BARE_COMPACT.finditer(text):
-        head = table_header(text, m.start())
-        if not head or not EFFORT_HEAD.search(head) or overlaps(m.start(), m.end()):
+        head = tables.header(m.start())
+        if not head or not EFFORT_HEAD.search(head) or not take(m.start(), m.end()):
             continue
         per, canon = COMPACT_H[m.group("unit")]
-        seen.append((m.start(), m.end()))
         lo = float(m.group("lo"))
         yield m.start(), m.end(), lo * per, lo * per, canon
     for m in FUZZY.finditer(text):
         g = m.group(0).lower()
         for key, h, canon in FUZZY_H:
             if key in g:
-                if not overlaps(m.start(), m.end()):
-                    seen.append((m.start(), m.end()))
+                if take(m.start(), m.end()):
                     yield m.start(), m.end(), h, h, canon
                 break
 
@@ -293,15 +304,15 @@ def find_claims(text: str) -> List[Hit]:
     """Every kept estimate of an hour or more in one agent message, in text order."""
     if not text or not HINT.search(text):
         return []
-    out = []
-    for start, end, lo, hi, unit in _candidates(text):
+    out, tables = [], Tables(text)
+    for start, end, lo, hi, unit in _candidates(text, tables):
         if unit == "minute":
             continue
         raw = text[start:end]
         phrase = raw.strip()
         start += len(raw) - len(raw.lstrip())
         end = start + len(phrase)
-        rules = strict_rules(text, start, end, phrase)
+        rules = strict_rules(text, start, end, phrase, tables)
         if keep(text, start, end, rules) and not quoted(text, start):
             out.append(Hit(start, end, phrase[:40], round(lo, 3), round(max(lo, hi), 3), unit, rules))
     out.sort(key=lambda h: h.pos)
