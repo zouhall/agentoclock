@@ -14,12 +14,13 @@ The person pasted one line that asked you to set up Agent O'Clock. Follow these 
 
 Run `python3 --version`. You need 3.9 or newer. If `python3` is missing, try `python --version`.
 
-Run the tool in one of these ways:
+Run every command from the folder that holds this file, in this form:
 
-- `npx agentoclock <command>` (needs Node and Python)
-- `pipx run agentoclock <command>` or `pip install agentoclock`, then `agentoclock <command>`
+```
+python3 -m agentoclock <command>
+```
 
-The steps below write `agentoclock`. Use the form that works here.
+The steps below write `agentoclock` for short.
 
 ## 2. Scan
 
