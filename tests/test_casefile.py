@@ -39,6 +39,43 @@ class RedactTest(unittest.TestCase):
         self.assertLess(len(out), 700)
 
 
+class ReviewLeakTest(unittest.TestCase):
+    """Secret shapes the review found unmasked. Every fake secret is assembled here, at run time."""
+
+    def test_each_shape_is_masked(self):
+        pw = "Hunter" + "2" + "horse"
+        tok = "aB3" * 7
+        cases = {
+            "url password": (f"postgres://admin:{pw}" + "@localhost:5432/app", pw),
+            "DB_PASS": (f"DB_PASS={pw}", pw),
+            "SMTP_PASS": (f"export SMTP_PASS='{pw}'", pw),
+            "pw": (f"login with pw: {pw}", pw),
+            "short key value": ("STRIPE_KEY=" + "zx" + "q", "zxq"),
+            "camelCase key": ("const stripeKey = " + "zx" + "q;", "zxq"),
+            "curl -u": (f"curl -u admin:{pw} https://example.org", pw),
+            "curl --user": (f"curl --user admin:{pw} https://example.org", pw),
+            "password is": (f"The password is {pw}.", pw),
+            "token is": (f"Your token is {pw}", pw),
+            "20-char token": (f"use {tok} now", tok),
+            "sk- after _": ("id_" + "sk-" + "abcdefghijklmnop", "abcdefghijklmnop"),
+            "Basic scheme": ("Authorization: Basic " + "dXNlcjpw" + "YXNz", "dXNlcjpw"),
+            "Token scheme": ('curl -H "Authorization: Token ' + "qwe" + "rty" + '" https://x', "qwerty"),
+        }
+        for name, (text, secret) in cases.items():
+            with self.subTest(name=name):
+                out = redact(text)
+                self.assertNotIn(secret, out)
+                self.assertIn("[redacted]", out)
+
+    def test_a_masked_value_is_masked_once(self):
+        self.assertEqual(redact("api_key: " + F.FAKE_KEYS["anthropic"]), "api_key: [redacted]")
+        self.assertEqual(redact("Authorization: " + F.FAKE_KEYS["bearer"]), "Authorization: [redacted]")
+
+    def test_names_that_only_contain_key_or_pass_keep_their_value(self):
+        for text in ("monkey: banana", "bypass=on", "passport: blue", "keyboard: us"):
+            self.assertEqual(redact(text), text)
+
+
 class PrivateDetailTest(unittest.TestCase):
     def test_emails_and_ip_addresses_are_masked(self):
         mail = "sam" + "@" + "example.org"
