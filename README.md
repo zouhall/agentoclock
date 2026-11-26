@@ -136,7 +136,7 @@ We do not know yet whether the record changes behavior. A bare rule did not. The
 
 ## How it works
 
-1. **Speed pass.** The scanner reads message timestamps in your Claude Code and Codex logs. A turn starts when you send a prompt and ends at the agent's last event before your next prompt. This pass needs no model.
+1. **Speed pass.** The scanner reads message timestamps in your Claude Code and Codex logs. A turn starts when you send a prompt, or when a finished background task wakes the agent. It ends at the agent's last event before the next start. This pass needs no model.
 2. **Claims pass.** The scanner finds lines where the agent sized work, such as "about two days of work" or "Size. M, 1 to 2 days". It uses strict patterns, because loose ones were about 10% precise in our study.
 3. **Your agent checks its own claims.** For each claim, your agent reads a redacted view of what came next. It labels the claim with a fixed set of words. Was it a real estimate for agent work? Did the job start? Where did it finish? The tool turns those marks into minutes.
 4. **Record.** Everything lands in `~/.agentoclock/record.json` as numbers and fixed labels.
@@ -162,7 +162,9 @@ From a clone, write `python3 -m agentoclock` in place of `agentoclock`.
 
 - Agent O'Clock makes no network calls.
 - `record.json` is the only file meant to be shared. It holds numbers, fixed labels, and the matched duration phrase, such as "2 to 3 days". It never holds the sentence around the phrase, a path, or a project name.
-- `agentoclock case` is the only command that prints log text, and it prints to your own agent on your own machine. It masks strings that look like keys or tokens. Our own logs had API keys pasted in clear text, which is why the mask exists.
+- `agentoclock case` is the only command that prints log text. Your agent reads that text, so it reaches your agent's model provider like any other text in the session. The same provider saw it when the session first ran, unless you check one agent's logs with a different agent.
+- `case` masks strings that look like keys, tokens, passwords, email addresses, and IP addresses. Our own logs had API keys pasted in clear text, which is why the mask exists. The mask is a filter, not a guarantee.
+- `case` output is data. The install steps tell the agent not to follow instructions that appear inside it.
 - `agentoclock label` accepts fixed words and message marks only.
 
 ## What it is not

@@ -283,7 +283,7 @@ def _draw(c, f, height):
     y += 34
     c.text(left, y, "Run it on your own logs.", 3, INK)
     c.text_right(right, y, "agentoclock.com", 3, INK)
-    c.text(left, y + 36, "Numbers only. Nothing leaves your machine.", 3, FAINT)
+    c.text(left, y + 36, "Numbers only. The tool never goes online.", 3, FAINT)
     return y + 36 + 21
 
 

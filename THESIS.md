@@ -135,7 +135,7 @@ The record must start with raw speed. Six weeks of heavy use produced only 22 fi
 ## What a fix must do
 
 - **Install with one paste.** The person pastes one prompt. The agent then reads its own history on that machine and shows the person their own numbers. gstack and gbrain install this way.
-- **Stay local.** Nothing leaves the machine unless the person chooses to share. One local scanner is the only thing that reads messages. Its output holds numbers and fixed labels only, because masking alone cannot make an excerpt safe.
+- **Stay local.** The tool makes no network calls, and nothing is shared unless the person chooses to share. One local scanner is the only thing that reads messages. Its output holds numbers and fixed labels only, because masking alone cannot make an excerpt safe.
 - **Work from plain log files.** Claude Code and Codex come first. It must not depend on one vendor.
 - **Keep the rule short.** Know that you are fast. Know your record. Do not state big numbers with confidence.
 - **Be measurable.** The same audit, run again later, shows whether the gap closed.
