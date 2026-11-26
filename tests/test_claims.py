@@ -98,6 +98,19 @@ class QuotedTest(unittest.TestCase):
         self.assertEqual(len(find_claims('You asked for "the export". This is about two days of work.')), 1)
 
 
+class FalsePositiveTest(unittest.TestCase):
+    def test_words_that_end_in_a_label_word_are_not_labels(self):
+        for text in ("Uptime: 3 days", "Latest: 3 days ago", "Beta: 2 weeks", "Lifetime: 30 days", "Time: 3 days ago"):
+            self.assertEqual(find_claims(text), [], text)
+
+    def test_a_reminder_is_not_an_estimate(self):
+        for text in ("I'll check back in 2 hours.", "I'll remind you in 3 days.",
+                     "I'd suggest running agentoclock again in two weeks.", "We can see in two weeks whether it worked."):
+            self.assertEqual(find_claims(text), [], text)
+        for text in ("I can have it built in 2 days.", "We could ship it in 2 days.", "I'll have it done in 3 days."):
+            self.assertEqual(find_claims(text)[0].rules, ["can_in"], text)
+
+
 class NotTimeTest(unittest.TestCase):
     def test_a_fraction_is_not_a_duration(self):
         self.assertEqual(find_claims("Use a three-quarter view. About three quarters of the work is in the importer."), [])

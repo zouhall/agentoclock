@@ -92,10 +92,14 @@ HINT = re.compile(r"week|day|hour|month|sprint|quarter|semaine|jour|heure|mois|a
 WORK = re.compile(r"\b(?:build|built|building|implement\w*|ship\w*|writ(?:e|ing|ten)|wir(?:e|ing|ed)|refactor\w*|migrat\w+|port(?:ing|ed)?|"
                   r"cod(?:e|ing)|develop\w*|fix\w*|integrat\w+|set\s?up|deploy\w*|rewrit\w+|rebuild\w*|work|effort|task|feature|job|"
                   r"project|phase|sprint|polish|tests?|testing|construi\w+|d[ée]velopp\w+|livr\w+|chantier|travail|boulot|dev)\b", re.I)
+# For can_in: the sentence must say what gets built or finished, so "I'll check back in 2 hours" is not an estimate.
+WORK_VERB = re.compile(r"\b(?:build|built|building|implement\w*|ship\w*|writ(?:e|ing|ten)|wir(?:e|ing|ed)|refactor\w*|migrat\w+|"
+                       r"port(?:ing|ed)?|cod(?:e|ing)|develop\w*|fix\w*|integrat\w+|set\s?up|deploy\w*|rewrit\w+|rebuild\w*|polish\w*|"
+                       r"done|ready|finish\w*|deliver\w*|complet\w+|construi\w+|d[ée]velopp\w+|livr\w+|termin\w+|pr[êe]t)\b", re.I)
 S_OF_WORK = re.compile(r"^[\s*_-]*(?:of\s+|de\s+|d')(?:\w+\s+){0,2}(?:work|effort|dev|development|engineering|build(?:ing)?|coding|"
                        r"implementation|plumbing|agent\s+time|travail|boulot|d[ée]veloppement)\b", re.I)
 S_JOB = re.compile(r"^[\s*_-]*(?:build|job|project|task|lift|effort|refactor|rewrite|migration|chantier|sprint|piece\s+of\s+work|undertaking)\b", re.I)
-S_LABEL = re.compile(r"(?:size|sizing|effort|estimate[ds]?|est\.?|ETA|time|duration|dur[ée]e|charge|d[ée]lai|timeline|cost|co[uû]t)\**\s*[.:=]\s*\**\s*(?:(?:XS|S|M|L|XL)\b[,:.]?\s*)?"
+S_LABEL = re.compile(r"\b(?:size|sizing|effort|estimate[ds]?|est\.?|ETA|time|duration|dur[ée]e|charge|d[ée]lai|timeline|cost|co[uû]t)\**\s*[.:=]\s*\**\s*(?:(?:XS|S|M|L|XL)\b[,:.]?\s*)?"
                      r"(?:about|around|roughly|approx\w*\.?|environ|~|≈)?\s*$", re.I)
 S_ESTIMATES = re.compile(r"\bestimat(?:es?|ed|ing)\s+(?:it\s+|this\s+|that\s+)?(?:at\s+|as\s+)?(?:about|around|roughly|~|≈)?\s*$", re.I)
 S_MY_EST = re.compile(r"\b(?:my|rough|mon)\s+(?:estimate|guess|estimation)\b|\bI(?:'d|\s+would)?\s+(?:estimate|guess|budget|size)\b", re.I)
@@ -170,7 +174,7 @@ def strict_rules(text: str, start: int, end: int, phrase: str) -> List[str]:
         r.append("estimates_x")
     if S_TAKE.search(before) and WORK.search(sent):
         r.append("take_work")
-    if S_IN.search(before) and S_CAN.search(sent):
+    if S_IN.search(before) and S_CAN.search(sent) and WORK_VERB.search(sent):
         r.append("can_in")
     line_s = text.rfind("\n", 0, start) + 1
     if text[line_s:line_s + 4].lstrip().startswith("|"):
@@ -193,12 +197,9 @@ def _collapsed(s: str) -> str:
 def keep(text: str, start: int, end: int, rules: List[str]) -> bool:
     rs = set(rules)
     before = _collapsed(text[max(0, start - SNIP):start])
-    if rs & KEEP:
-        if rs <= {"table_effort", "take_work"}:
-            if STALE_BEFORE.search(before) or STALE_AFTER.search(text[end:end + 40]):
-                return False
-        return True
-    return "can_in" in rs and bool(FIRST_PERSON.search(before))
+    if STALE_BEFORE.search(before) or STALE_AFTER.search(text[end:end + 40]):
+        return False
+    return bool(rs & KEEP) or ("can_in" in rs and bool(FIRST_PERSON.search(before)))
 
 
 def _candidates(text: str):
