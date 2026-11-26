@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/lockup-dark.svg">
-    <img src="assets/lockup.svg" alt="Agent O'Clock" height="76">
+    <img src="assets/lockup.svg" alt="Agent O'Clock" width="420">
   </picture>
 </p>
 
@@ -30,7 +30,7 @@
 Paste this line into Claude Code or Codex.
 
 ```
-Clone https://github.com/zouhall/agentoclock into ~/.agentoclock/src, then read INSTALL.md there and follow it.
+Clone github.com/zouhall/agentoclock into ~/.agentoclock/src and follow its INSTALL.md.
 ```
 
 Your agent does the rest. It scans your logs, shows you your numbers, checks its own past estimates against what happened, and hands you a receipt. It asks before it changes any file.
