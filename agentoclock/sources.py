@@ -66,7 +66,7 @@ def default_roots() -> Dict[str, List[str]]:
             CODEX: _roots("CODEX_HOME", ".codex", ".codex")}
 
 
-def _log_dirs(agent: str, root: str, explicit: bool) -> List[str]:
+def log_dirs(agent: str, root: str, explicit: bool) -> List[str]:
     subs = ("projects",) if agent == CLAUDE else ("sessions", "archived_sessions")
     found = [os.path.join(root, s) for s in subs if os.path.isdir(os.path.join(root, s))]
     return found or ([root] if explicit else [])
@@ -90,7 +90,7 @@ def discover(roots: Dict[str, Sequence[str]], explicit: bool = False) -> List[Lo
     seen, sized = set(), []
     for agent in (CLAUDE, CODEX):
         for root in roots.get(agent, ()):
-            for d in _log_dirs(agent, root, explicit):
+            for d in log_dirs(agent, root, explicit):
                 for p in glob.glob(os.path.join(d, "**", "*.jsonl"), recursive=True):
                     real = os.path.realpath(p)
                     size = None if real in seen else _size(real)

@@ -135,7 +135,7 @@ The receipt lists every finished job with what the agent said, what the job took
 
 Run `agentoclock card` and show the person the block.
 
-Run `agentoclock install --dry-run`. It lists the instruction files it would change: one per Claude Code or Codex folder whose logs the scan read. Folders that share one linked file count once, and the output names the real file behind a link. Name those files to the person and ask if you may add the block to them. Only run `agentoclock install` after they say yes.
+Run `agentoclock install --dry-run`. It lists the instruction files it would change: one per Claude Code or Codex folder whose logs the scan read. Folders that share one linked file count once, and the output names the real file behind a link. Name those files to the person and ask if you may add the block to them. Only run `agentoclock install` after they say yes. If they want fewer files, `agentoclock install --file PATH` installs into the files they name and no others. Repeat `--file` for each one.
 
 The block sits between `<!-- agentoclock:start -->` and `<!-- agentoclock:end -->`. The rest of each file stays as it was. `agentoclock uninstall` removes it.
 

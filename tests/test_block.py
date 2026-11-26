@@ -149,14 +149,26 @@ class InstallTest(unittest.TestCase):
 class DefaultTargetsTest(unittest.TestCase):
     def test_one_file_per_agent_folder_and_linked_files_once(self):
         with tempfile.TemporaryDirectory() as tmp:
-            a, b, c, x = (os.path.join(tmp, n) for n in ("claude", "claude-2", "claude-3", "codex"))
-            for d in (a, b, c, x):
-                os.mkdir(d)
+            a, b, c, x, y = (os.path.join(tmp, n) for n in ("claude", "claude-2", "claude-3", "codex", "codex-2"))
+            for d in (a, b, c):
+                os.makedirs(os.path.join(d, "projects"))
+            os.makedirs(os.path.join(x, "sessions"))
+            os.makedirs(os.path.join(y, "archived_sessions"))
             with open(os.path.join(a, "CLAUDE.md"), "w") as f:
                 f.write("rules\n")
             os.symlink(os.path.join(a, "CLAUDE.md"), os.path.join(b, "CLAUDE.md"))
-            got = block.default_targets({"claude_code": [a, b, c], "codex": [x]})
-            self.assertEqual(got, [os.path.join(a, "CLAUDE.md"), os.path.join(c, "CLAUDE.md"), os.path.join(x, "AGENTS.md")])
+            got = block.default_targets({"claude_code": [a, b, c], "codex": [x, y]})
+            self.assertEqual(got, [os.path.join(a, "CLAUDE.md"), os.path.join(c, "CLAUDE.md"), os.path.join(x, "AGENTS.md"),
+                                   os.path.join(y, "AGENTS.md")])
+
+    def test_a_folder_without_logs_gets_no_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            router, old, codex = (os.path.join(tmp, n) for n in (".claude-code-router", ".codex-old", ".codex"))
+            os.makedirs(os.path.join(router, "plugins"))
+            os.makedirs(os.path.join(old, "log"))
+            os.makedirs(os.path.join(codex, "sessions"))
+            got = block.default_targets({"claude_code": [router], "codex": [old, codex]})
+            self.assertEqual(got, [os.path.join(codex, "AGENTS.md")])
 
 
 if __name__ == "__main__":

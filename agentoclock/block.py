@@ -5,6 +5,7 @@ import os
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from .record import BIG_SIZES, atomic_write, done_pairs
+from .sources import CLAUDE, CODEX, log_dirs
 
 START, END = "<!-- agentoclock:start -->", "<!-- agentoclock:end -->"
 ENC = {"encoding": "utf-8", "errors": "surrogateescape", "newline": ""}
@@ -148,11 +149,16 @@ def has_block(path: str) -> bool:
 
 
 def default_targets(roots: Dict[str, Sequence[str]]) -> List[str]:
-    """One instruction file per agent folder that the scan reads, without files that are links to each other."""
-    names = {"claude_code": "CLAUDE.md", "codex": "AGENTS.md"}
+    """One instruction file per agent folder whose logs the scan reads, without files that are links to each other.
+
+    A folder that only matches the name, such as a router's config folder or an old copy with no log folder, gets none.
+    """
+    names = {CLAUDE: "CLAUDE.md", CODEX: "AGENTS.md"}
     seen, out = set(), []
     for agent, name in names.items():
         for root in roots.get(agent, ()):
+            if not log_dirs(agent, root, explicit=False):
+                continue
             path = os.path.join(root, name)
             real = os.path.realpath(path)
             if real not in seen:

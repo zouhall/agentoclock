@@ -280,6 +280,19 @@ class InstallTest(CliCase):
         self.assertEqual(self.file(), cut)
         self.assertIn("broken agentoclock markers", self.run_cli("status"))
 
+    def test_install_targets_only_folders_whose_logs_the_scan_reads(self):
+        fake_home = os.path.join(self.tmp.name, "person")
+        for d in (".claude/projects", ".claude-code-router/plugins", ".codex/sessions", ".codex-old/log"):
+            os.makedirs(os.path.join(fake_home, *d.split("/")))
+        with mock.patch.dict(os.environ, {"HOME": fake_home, "USERPROFILE": fake_home}):
+            os.environ.pop("CLAUDE_CONFIG_DIR", None)
+            os.environ.pop("CODEX_HOME", None)
+            out = self.run_cli("install", "--dry-run")
+        self.assertEqual(sorted(line.split(": ", 1)[1] for line in out.splitlines()),
+                         sorted([os.path.join(fake_home, ".claude", "CLAUDE.md"), os.path.join(fake_home, ".codex", "AGENTS.md")]))
+        self.assertEqual(sorted(os.listdir(fake_home)), [".claude", ".claude-code-router", ".codex", ".codex-old"])
+        self.assertEqual(os.listdir(os.path.join(fake_home, ".claude")), ["projects"])
+
     def test_status_and_card(self):
         self.assertIn("Not installed.", self.run_cli("status"))
         card = self.run_cli("card")
