@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 import struct
+import unicodedata
 import zlib
 
 INK = (13, 13, 15)
@@ -33,7 +34,13 @@ _FONT = (
 )
 _GLYPHS = {chr(32 + i): [int(_FONT[i * 10 + j:i * 10 + j + 2], 16) for j in range(0, 10, 2)] for i in range(len(_FONT) // 10)}
 _GLYPHS["×"] = [0x22, 0x14, 0x08, 0x14, 0x22]  # multiplication sign
-_GLYPHS["’"] = _GLYPHS["'"]
+_PLAIN = str.maketrans({"\u2013": "-", "\u2014": "-", "\u2248": "~", "\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"'})
+
+
+def plain(s):
+    """Dashes, ≈ and curly quotes as their ASCII twins, accents dropped, so the 5x7 font can draw them."""
+    s = unicodedata.normalize("NFKD", s.translate(_PLAIN))
+    return "".join(ch for ch in s if not unicodedata.combining(ch))
 
 
 class Canvas:
@@ -53,7 +60,7 @@ class Canvas:
     def text(self, x, y, s, scale, color, gap=1):
         """Draw text with its top-left corner at (x, y). Returns the x after the last glyph."""
         dot = scale - 1 if scale >= 4 else scale
-        for ch in s:
+        for ch in plain(s):
             cols = _GLYPHS.get(ch, _GLYPHS["?"])
             for cx, bits in enumerate(cols):
                 for cy in range(7):
@@ -106,6 +113,7 @@ class Canvas:
 
 
 def text_width(s, scale, gap=1):
+    s = plain(s)
     return len(s) * (5 + gap) * scale - gap * scale if s else 0
 
 
@@ -205,7 +213,7 @@ def render_text(record):
     for value, label in stats(f):
         lines.append("%-10s %s" % (value, label))
     lines += ["", "agentoclock.com"]
-    return "\n".join(lines)
+    return plain("\n".join(lines))
 
 
 def _mark(c, cx, cy, r, color, accent):

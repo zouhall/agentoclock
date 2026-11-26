@@ -56,6 +56,25 @@ class ReceiptTest(unittest.TestCase):
         self.assertEqual(png_size(empty)[0], 1200)
         self.assertGreater(png_size(full)[1], png_size(empty)[1])
 
+    def test_typographic_characters_draw_as_their_ascii_twins(self):
+        def pixels(s):
+            c = receipt.Canvas(400, 20, receipt.PAPER)
+            c.text(0, 0, s, 2, receipt.INK)
+            return bytes(c.px)
+
+        for fancy, plain in (("2–3 days", "2-3 days"), ("a week—or two", "a week-or two"), ("≈2 days", "~2 days"),
+                             ("“fast”", '"fast"'), ("‘ok’", "'ok'"), ("café résumé", "cafe resume")):
+            with self.subTest(fancy=fancy):
+                self.assertEqual(pixels(fancy), pixels(plain))
+                self.assertNotEqual(pixels(fancy), pixels("?" * len(plain)))
+
+    def test_text_receipt_uses_the_same_characters(self):
+        pair = {"id": "x1", "kind": "agent_work", "outcome": "done", "asked": False, "size": "days",
+                "phrase": "2–3 days", "took_min": 30.0, "ratio": 32.0, "verdict": "early"}
+        text = receipt.render_text(dict(self.record, pairs=[pair]))
+        self.assertIn('"2-3 days"', text)
+        self.assertNotIn("–", text)
+
     def test_durations_read_like_a_person_wrote_them(self):
         self.assertEqual(receipt.fmt_minutes(1.4), "1.4 min")
         self.assertEqual(receipt.fmt_minutes(29.2), "29 min")
