@@ -146,7 +146,7 @@ We do not know yet whether the record changes behavior. A bare rule did not. The
 | Command | What it does |
 |---|---|
 | `agentoclock scan` | Runs both passes and writes `record.json`. A rescan keeps your labels. |
-| `agentoclock claims` | Lists the estimates that nobody has checked yet, newest first. |
+| `agentoclock claims` | Lists the estimates that nobody has checked yet, spread over days. |
 | `agentoclock case ID` | Shows one estimate and what happened after it, with secrets masked. |
 | `agentoclock label ID` | Stores the verdict for one estimate. It has no free-text field. |
 | `agentoclock receipt` | Prints the receipt and writes the PNG. |
@@ -185,6 +185,7 @@ What we add is the look backward. Agent O'Clock pairs the estimates an agent alr
 - **The check is a judgment.** A model decides where a job started and finished. Different checkers can disagree.
 - **The patterns are English.** An estimate in another language is missed.
 - **Claude Code and Codex only**, for now.
+- **Sessions that an orchestrator starts count as top-level turns.** Only the agent's own subagents count as subagent runs.
 
 ## Data
 

@@ -1,6 +1,6 @@
 # Agent O'Clock: steps for the agent
 
-The person pasted one line that asked you to set up Agent O'Clock. Follow these steps in order. Run every command yourself. Show the person what each step prints.
+The person pasted one line that asked you to set up Agent O'Clock. Follow these steps in order. Run every command yourself. Show the person what each step prints, except in step 4, where one line per estimate is enough.
 
 ## Privacy rules
 
@@ -30,11 +30,13 @@ It reads the Claude Code logs (`~/.claude*/projects`) and the Codex logs (`~/.co
 
 ## 3. Show the summary
 
-Show the person the summary that `scan` printed. Say in one or two sentences what stands out, such as the median turn time and how many day-size estimates were found.
+Show the person the summary that `scan` printed. Say in one or two sentences what stands out, such as the median turn time and how many estimates were found.
+
+The summary sorts estimates by size. One working day counts as 8 hours, so "8 to 12 hours" lands in `days`. The counts are raw matches. Step 4 checks them.
 
 ## 4. Label the estimates
 
-Run `agentoclock claims --limit 12`. It lists estimates nobody has labeled yet, newest first.
+Run `agentoclock claims --limit 12`. It lists estimates nobody has labeled yet. The list takes one estimate per message and rotates through the days, so 12 labels cover many days. Estimates from the last 24 hours come last, because the log does not show yet how they ended.
 
 For each id:
 
@@ -46,7 +48,7 @@ For each id:
 |---|---|
 | `agent_work` | The agent says how long a piece of work takes, and an agent could do that work. |
 | `human_or_external` | The time belongs to people or outside parties: a client team, an app review, shipping, the person's own manual work. |
-| `offer_copy` | Marketing or pricing text, or someone else's quoted estimate. |
+| `offer_copy` | The estimate is repeated, not made: a quote of an earlier estimate, the person's own words, an example, or marketing and pricing text. |
 | `past_fact` | Time already spent or elapsed, a data window, an age. |
 | `not_estimate` | Anything else. |
 
@@ -61,16 +63,19 @@ For each id:
 - `--start mNN` is where the work began, such as the person's go-ahead. Leave it out when the agent started right after the estimate.
 - `--asked yes` when the person asked for the estimate. The default is `no`.
 - Do not guess. If the timeline does not show the work finishing, use `unknown`.
+- After each label, tell the person one line: the phrase, the kind, and the minutes if the job finished.
 
 ## 5. Make the receipt
 
 Run `agentoclock receipt`. Show the person the text it prints and the image path.
 
+The receipt shows a said-and-took table once 3 estimates are labeled `done`. Before that, it leads with speed. If the first 12 labels gave fewer than 3 finished jobs, offer to label 12 more.
+
 ## 6. Ask before you install
 
 Run `agentoclock card` and show the person the block.
 
-Ask the person if you may add it to their agent instruction files (`~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`). Only run `agentoclock install` after they say yes. `agentoclock install --dry-run` shows what would change.
+Run `agentoclock install --dry-run`. It lists the instruction files it would change: one per Claude Code or Codex folder whose logs the scan read. Name those files to the person and ask if you may add the block to them. Only run `agentoclock install` after they say yes.
 
 The block sits between `<!-- agentoclock:start -->` and `<!-- agentoclock:end -->`. The rest of each file stays as it was. `agentoclock uninstall` removes it.
 
