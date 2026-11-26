@@ -112,6 +112,12 @@ class FalsePositiveTest(unittest.TestCase):
             self.assertEqual(find_claims(text)[0].rules, ["can_in"], text)
 
 
+class IdentifierTest(unittest.TestCase):
+    def test_an_identifier_after_dev_is_not_part_of_the_phrase(self):
+        self.assertEqual(find_claims("That is weeks of dev_widget_portal_v2 work."), [])
+        self.assertEqual([h.phrase for h in find_claims("That is weeks of development work.")], ["weeks of development"])
+
+
 class NotTimeTest(unittest.TestCase):
     def test_a_fraction_is_not_a_duration(self):
         self.assertEqual(find_claims("Use a three-quarter view. About three quarters of the work is in the importer."), [])

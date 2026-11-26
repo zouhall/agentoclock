@@ -8,6 +8,23 @@ from agentoclock.claims import Claim
 CLAIM = Claim("a1b2c3d4", 0.0, "2026-11-08", "claude_code", "claude-opus-5-5", "1-day", 8.0, 16.0, "days", ["job"], "f#3")
 
 
+class SharedFieldsTest(unittest.TestCase):
+    def test_phrase_keeps_only_duration_characters(self):
+        for phrase, stored in (("weeks of dev_x_y", "weeks of dev x y"), ("2 days<b>", "2 days b "),
+                               ("2–3 days", "2–3 days"), ("~1.5 h", "~1.5 h"), ("a day or two", "a day or two"),
+                               ("2+ weeks (1/2 sprint)", "2+ weeks (1/2 sprint)"), ("≈1 week", "≈1 week"),
+                               ("une journée", "une journée")):
+            with self.subTest(phrase=phrase):
+                self.assertEqual(record.make_pair(CLAIM._replace(phrase=phrase), "past_fact")["phrase"], stored)
+
+    def test_model_is_a_known_family_id_or_other(self):
+        for model, stored in (("claude-opus-5-5", "claude-opus-5-5"), ("gpt-6", "gpt-6"), ("o3", "o3"),
+                              ("kimi-k3.1-pro", "kimi-k3.1-pro"), ("acme-proxy/secret", "other"), ("Claude-Opus", "other"),
+                              ("claude-" + "x" * 40, "other"), ("internal-model", "other"), (None, None)):
+            with self.subTest(model=model):
+                self.assertEqual(record.make_pair(CLAIM._replace(model=model), "past_fact")["model"], stored)
+
+
 class PairTest(unittest.TestCase):
     def test_done_pair(self):
         p = record.make_pair(CLAIM, "agent_work", "done", asked=False, took_min=10.0)

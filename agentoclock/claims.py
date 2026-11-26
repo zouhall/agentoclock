@@ -77,7 +77,7 @@ QTY = re.compile(rf"(?<![\w.$€/:])(?P<tilde>[~≈]\s*)?{RANGE}[\s-]*{UNIT}(?![
 COMPACT = re.compile(r"(?<![\w.$€/:])(?:[~≈]\s*(?P<lo>\d+(?:\.\d+)?)(?:\s*[-–]\s*(?P<hi>\d+(?:\.\d+)?))?|"
                      r"(?P<lo2>\d+(?:\.\d+)?)\s*[-–]\s*(?P<hi2>\d+(?:\.\d+)?))\s?(?P<unit>h|d|w|mo)(?![\w/])")
 COMPACT_H = {"h": (1, "hour"), "d": (DAY_H, "day"), "w": (WEEK_H, "week"), "mo": (MONTH_H, "month")}
-FUZZY = re.compile(r"\b(multi[- ]?(?:day|week|month|sprint|quarter)|(?:days|weeks|months)\s+of\s+(?:work|effort|dev\w*|engineering)|"
+FUZZY = re.compile(r"\b(multi[- ]?(?:day|week|month|sprint|quarter)|(?:days|weeks|months)\s+of\s+(?:work|effort|dev(?:elopment|eloper|s)?|engineering)|"
                    r"(?:a|one)\s+(?:full\s+)?(?:afternoon|weekend|evening)(?:'s)?\s+(?:of\s+)?(?:work|project|job)|"
                    r"half\s+a\s+day|(?:des|plusieurs)\s+(?:jours|semaines|mois)\s+de\s+travail)\b", re.I)
 FUZZY_H = [("month", 2 * MONTH_H, "month"), ("mois", 2 * MONTH_H, "month"), ("quarter", 3 * MONTH_H, "quarter"),

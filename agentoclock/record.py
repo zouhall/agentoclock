@@ -8,6 +8,7 @@ import bisect
 import contextlib
 import json
 import os
+import re
 import tempfile
 import time
 from datetime import datetime, timezone
@@ -146,9 +147,27 @@ def verdict(said_h_lo: float, said_h_hi: float, took_min: float) -> str:
     return "in_range"
 
 
+MODEL_FAMILIES = ("claude-", "gpt-", "o1", "o3", "o4", "gemini-", "grok-", "kimi", "glm-", "deepseek", "llama", "mistral",
+                  "qwen", "codex-")
+PHRASE_OTHER = re.compile(r"[^\w \-–—~≈.,/+'’()]|_")
+
+
+def _shared_model(model: Optional[str]) -> Optional[str]:
+    """The model id as record.json may hold it: a known family's id, or "other" for any other text from the logs."""
+    if model is None:
+        return None
+    ok = re.fullmatch(r"[a-z0-9.\-]{1,40}", model) and model.startswith(MODEL_FAMILIES)
+    return model if ok else "other"
+
+
+def _shared_phrase(phrase: str) -> str:
+    """The phrase with every character other than letters, digits, spaces and -–—~≈.,/+'’() turned into a space."""
+    return PHRASE_OTHER.sub(" ", phrase)
+
+
 def _claim_fields(c: Claim) -> dict:
-    return {"id": c.id, "date": c.date, "agent": c.agent, "model": c.model, "phrase": c.phrase, "size": c.size,
-            "said_h_lo": c.said_h_lo, "said_h_hi": c.said_h_hi}
+    return {"id": c.id, "date": c.date, "agent": c.agent, "model": _shared_model(c.model), "phrase": _shared_phrase(c.phrase),
+            "size": c.size, "said_h_lo": c.said_h_lo, "said_h_hi": c.said_h_hi}
 
 
 def make_pair(claim: Claim, kind: str, outcome: Optional[str] = None, asked: bool = False,
