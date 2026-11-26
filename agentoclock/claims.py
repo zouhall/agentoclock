@@ -158,7 +158,7 @@ def _unit_hours(u: str):
     return None, None
 
 
-def strict_rules(text: str, start: int, end: int, phrase: str, tables: "Tables") -> List[str]:
+def strict_rules(text: str, start: int, end: int, phrase: str, tables: Tables) -> List[str]:
     """High-precision signs that the phrase states how long a piece of work takes."""
     before, after = text[max(0, start - 90):start], text[end:end + 70]
     ls = max(text.rfind(c, 0, start) for c in ".!?\n") + 1

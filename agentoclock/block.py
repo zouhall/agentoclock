@@ -69,7 +69,7 @@ class BlockError(ValueError):
 
 
 FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
-BOM = "﻿"
+BOM = "\ufeff"
 
 
 def _closes(line: str, fence: str) -> bool:

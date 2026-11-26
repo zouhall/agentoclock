@@ -399,7 +399,7 @@ class UninstallTest(CliCase):
         with open(made, "rb") as f:
             data = f.read()
         with open(made, "wb") as f:
-            f.write("﻿".encode() + data)
+            f.write("\ufeff".encode() + data)
         self.assertIn("unchanged", self.run_cli("install", "--file", made))
         self.assertIn(os.path.realpath(made), self.run_cli("status"))
         self.run_cli("uninstall")

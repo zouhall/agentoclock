@@ -164,7 +164,7 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(self.get(), b"```\nunclosed\n")
 
     def test_a_byte_order_mark_before_the_start_marker_is_kept(self):
-        bom = "﻿".encode()
+        bom = "\ufeff".encode()
         self.put(bom + (block.render(rec(sub_turns=5)) + "\n").encode())
         self.assertTrue(block.has_block(self.path))
         self.assertEqual(block.install(self.path, self.block), "replaced")
