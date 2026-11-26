@@ -184,6 +184,31 @@ class InstallTest(CliCase):
         self.run_cli("uninstall")
         self.assertEqual(self.file(), "# My rules\n\nBe kind.\n")
 
+    def test_broken_markers_stop_every_command_that_writes_the_block(self):
+        broken = "A\n<!-- agentoclock:start -->\nB keep me\nC keep me\n"
+        with open(self.target, "w") as f:
+            f.write(broken)
+        for cmd in (["install", "--file", self.target], ["install", "--file", self.target, "--dry-run"],
+                    ["uninstall", "--file", self.target]):
+            with self.subTest(cmd=cmd):
+                self.assertIn("broken agentoclock markers", self.run_cli(*cmd, code=1))
+                self.assertEqual(self.file(), broken)
+        self.assertIsNone(self.rec()["installed_at"])
+        self.assertFalse(os.path.exists(os.path.join(self.home, "install.json")))
+
+        with open(self.target, "w") as f:
+            f.write("# My rules\n")
+        self.run_cli("install", "--file", self.target)
+        cut = self.file().replace("<!-- agentoclock:end -->\n", "")
+        with open(self.target, "w") as f:
+            f.write(cut)
+        self.assertIn("broken agentoclock markers",
+                      self.run_cli("again", "--claude-dir", self.claude, "--codex-dir", self.codex, code=1))
+        self.assertEqual(self.file(), cut)
+        self.run_cli("uninstall", code=1)
+        self.assertEqual(self.file(), cut)
+        self.assertIn("broken agentoclock markers", self.run_cli("status"))
+
     def test_status_and_card(self):
         self.assertIn("Not installed.", self.run_cli("status"))
         card = self.run_cli("card")

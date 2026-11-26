@@ -55,6 +55,26 @@ def _set_installed_files(p: record.Paths, files: List[str]) -> None:
     record.atomic_write(p.install, json.dumps({"files": sorted(set(files))}, indent=2) + "\n")
 
 
+def _check_markers(targets: List[str]) -> None:
+    """Fail, naming each file, when any target's markers do not form one block. Runs before anything is written."""
+    bad = []
+    for t in targets:
+        try:
+            block.has_block(t)
+        except block.BlockError as ex:
+            bad.append(f"{t}: {ex}")
+    if bad:
+        raise Fail("these files have broken agentoclock markers, so nothing was written to them:\n  " + "\n  ".join(bad)
+                   + "\nFix the markers by hand (one start line, then one end line, each alone on its line), then run again.")
+
+
+def _live_files(p: record.Paths) -> List[str]:
+    """Installed files that still hold the block. Fails when one of them has broken markers."""
+    files = _installed_files(p)
+    _check_markers(files)
+    return [f for f in files if block.has_block(f)]
+
+
 def _n(x) -> str:
     return "n/a" if x is None else f"{x:,}" if isinstance(x, int) else f"{x:g}"
 
@@ -235,6 +255,7 @@ def cmd_install(args) -> int:
     targets = [os.path.abspath(os.path.expanduser(f)) for f in (args.file or block.default_targets(default_roots()))]
     if not targets:
         raise Fail("no target found. Pass --file PATH.")
+    _check_markers(targets)
     written = _install_into(p, rec, targets, args.dry_run)
     if args.dry_run:
         return 0
@@ -251,7 +272,12 @@ def cmd_uninstall(args) -> int:
     if args.file:
         targets = [os.path.abspath(os.path.expanduser(f)) for f in args.file]
     else:
-        targets = _installed_files(p) or [t for t in block.default_targets(default_roots()) if block.has_block(t)]
+        targets = _installed_files(p)
+        if not targets:
+            defaults = block.default_targets(default_roots())
+            _check_markers(defaults)
+            targets = [t for t in defaults if block.has_block(t)]
+    _check_markers(targets)
     if not targets:
         print("Nothing installed.")
         return 0
@@ -286,7 +312,7 @@ def cmd_again(args) -> int:
           f"({sp.big_before} in {sp.messages_before:,} messages).")
     print(f"After:  {_n(c['big_per_1000_after'])} day-size estimates per 1,000 agent messages "
           f"({sp.big_after} in {sp.messages_after:,} messages).")
-    live = [f for f in _installed_files(p) if block.has_block(f)]
+    live = _live_files(p)
     if live:
         print()
         _install_into(p, rec, live, dry_run=False)
@@ -307,7 +333,11 @@ def cmd_status(args) -> int:
         return 0
     c = rec["claims"]
     print(f"Last scan: {rec['generated_at']}. Claims found {c['found']:,}, labeled {len(rec['pairs'])}, pending {c['pending']}.")
-    live = [f for f in _installed_files(p) if block.has_block(f)]
+    try:
+        live = _live_files(p)
+    except Fail as ex:
+        print(ex)
+        return 0
     if live:
         print(f"Installed {rec.get('installed_at')} in: {', '.join(live)}")
     else:

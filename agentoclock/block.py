@@ -62,11 +62,29 @@ def read(path: str) -> str:
         return f.read()
 
 
+class BlockError(ValueError):
+    """The file has markers that do not form exactly one block. Nothing may be written to it."""
+
+
 def find(content: str) -> Optional[Tuple[int, int]]:
-    """(start, end) of the managed block, end just past the end marker."""
-    i = content.find(START)
-    j = content.find(END, i) if i >= 0 else -1
-    return (i, j + len(END)) if i >= 0 and j >= 0 else None
+    """(start, end) of the managed block, end just past the end marker. None when the file has no marker.
+
+    A marker counts only when it is alone on its line. Any other mix of markers raises BlockError,
+    because guessing where the block ends could delete the person's own lines.
+    """
+    starts, ends, pos = [], [], 0
+    for line in content.split("\n"):
+        body = line[:-1] if line.endswith("\r") else line
+        if body == START:
+            starts.append(pos)
+        elif body == END:
+            ends.append(pos + len(END))
+        pos += len(line) + 1
+    if not starts and not ends:
+        return None
+    if len(starts) != 1 or len(ends) != 1 or ends[0] < starts[0]:
+        raise BlockError(f"{len(starts)} start and {len(ends)} end markers, expected one of each with the start first")
+    return starts[0], ends[0]
 
 
 def with_block(content: str, block: str) -> Tuple[str, str]:
@@ -80,22 +98,32 @@ def with_block(content: str, block: str) -> Tuple[str, str]:
     return content + "\n" + block + "\n", "appended"
 
 
+def _ends_in_blank_line(text: str) -> bool:
+    lines = text.split("\n")
+    return len(lines) >= 2 and lines[-1] == "" and lines[-2].rstrip("\r") == ""
+
+
 def without_block(content: str) -> Tuple[str, bool]:
-    """Undo with_block: drop the block, the newline after it and the one install put before it."""
+    """Undo with_block: drop the block and the line break after it.
+
+    The line break before the block goes too when the block ends the file (with_block put it there) or when a blank
+    line precedes it. Otherwise it ends the person's own line, and dropping it would merge two lines.
+    """
     at = find(content)
     if not at:
         return content, False
     before, after = content[:at[0]], content[at[1]:]
-    if after.startswith("\r\n"):
-        after = after[2:]
-    elif after.startswith("\n"):
-        after = after[1:]
-    if before.endswith("\n"):
-        before = before[:-1]
+    for nl in ("\r\n", "\n"):
+        if after.startswith(nl):
+            after = after[len(nl):]
+            break
+    if not after or _ends_in_blank_line(before):
+        before = before[:-2] if before.endswith("\r\n") else before[:-1] if before.endswith("\n") else before
     return before + after, True
 
 
 def install(path: str, block: str, dry_run: bool = False) -> str:
+    """Write the block into path. Raises BlockError, before writing, when the file's markers are broken."""
     new, action = with_block(read(path), block)
     if action != "unchanged" and not dry_run:
         atomic_write(path, new)
@@ -103,6 +131,7 @@ def install(path: str, block: str, dry_run: bool = False) -> str:
 
 
 def uninstall(path: str, dry_run: bool = False) -> bool:
+    """Remove the block from path. Raises BlockError, before writing, when the file's markers are broken."""
     new, removed = without_block(read(path))
     if removed and not dry_run:
         atomic_write(path, new)

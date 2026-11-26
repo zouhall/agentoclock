@@ -89,6 +89,52 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(block.install(self.path, self.block, dry_run=True), "appended")
         self.assertEqual(self.get(), b"keep\n")
 
+    def test_broken_markers_stop_install_and_uninstall_and_leave_the_file_alone(self):
+        S, E = block.START, block.END
+        broken = [
+            f"A\n{S}\nB keep me\nC keep me\n",
+            f"A\n{E}\nB keep me\n",
+            f"A\n{E}\nB\n{S}\nC\n",
+            f"{S}\nold\n{E}\n\n{S}\nolder\n{E}\n",
+            f"{S}\n{S}\nB\n{E}\n",
+            f"A\r\n{S}\r\nB keep me\r\n",
+        ]
+        for text in broken:
+            with self.subTest(text=text):
+                self.put(text.encode())
+                with self.assertRaises(block.BlockError):
+                    block.install(self.path, self.block)
+                with self.assertRaises(block.BlockError):
+                    block.uninstall(self.path)
+                with self.assertRaises(block.BlockError):
+                    block.has_block(self.path)
+                self.assertEqual(self.get(), text.encode())
+
+    def test_a_marker_inside_a_sentence_is_plain_text(self):
+        original = f"Never write `{block.START}` by hand.\nSee {block.END} too.\n".encode()
+        self.put(original)
+        self.assertEqual(block.install(self.path, self.block), "appended")
+        self.assertTrue(block.uninstall(self.path))
+        self.assertEqual(self.get(), original)
+
+    def test_a_crlf_block_is_found_and_replaced(self):
+        self.put(f"top\r\n{block.START}\r\nold\r\n{block.END}\r\nbottom\r\n".encode())
+        self.assertEqual(block.install(self.path, self.block), "replaced")
+        self.assertTrue(self.get().endswith(f"{block.END}\r\nbottom\r\n".encode()))
+
+    def test_uninstall_keeps_the_lines_around_a_block_apart(self):
+        cases = [
+            ("# My rules\n" + self.block + "\n## Section\n", "# My rules\n## Section\n"),
+            (self.block + "\n# Rules\n", "# Rules\n"),
+            ("top\n\n" + self.block + "\n\nbottom\n", "top\n\nbottom\n"),
+            ("top\r\n\r\n" + self.block + "\r\n\r\nbottom\r\n", "top\r\n\r\nbottom\r\n"),
+        ]
+        for before, after in cases:
+            with self.subTest(before=before[:12]):
+                self.put(before.encode())
+                self.assertTrue(block.uninstall(self.path))
+                self.assertEqual(self.get().decode(), after)
+
     def test_symlink_stays_a_symlink(self):
         real = os.path.join(self.tmp.name, "shared.md")
         with open(real, "w") as f:
