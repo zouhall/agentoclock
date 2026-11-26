@@ -75,9 +75,10 @@ class HoursTest(unittest.TestCase):
         self.assertTrue(all(len(x.phrase) <= 40 for x in long))
 
     def test_claim_id_is_stable_and_short(self):
-        a = claim_id("s.jsonl", "12", 40)
-        self.assertEqual(a, claim_id("s.jsonl", "12", 40))
-        self.assertNotEqual(a, claim_id("s.jsonl", "12", 41))
+        a = claim_id("k1", 40)
+        self.assertEqual(a, claim_id("k1", 40))
+        self.assertNotEqual(a, claim_id("k1", 41))
+        self.assertNotEqual(a, claim_id("k2", 40))
         self.assertRegex(a, r"^[0-9a-f]{8}$")
 
 

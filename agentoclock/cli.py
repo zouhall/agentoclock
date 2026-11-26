@@ -12,7 +12,7 @@ from typing import List, NamedTuple, Optional
 from . import __version__, block, record
 from .casefile import CaseError, load_case, marker_ts, render as render_case
 from .claims import Claim
-from .sources import CLAUDE, CODEX, FileResult, default_roots, discover, scan_file
+from .sources import CLAUDE, CODEX, Merged, default_roots, discover, merge, scan_file
 
 
 class Fail(Exception):
@@ -81,9 +81,7 @@ def _n(x) -> str:
 
 class ScanRun(NamedTuple):
     record: dict
-    results: List[FileResult]
-    claims: List[Claim]
-    errors: List[str]
+    scan: Merged
     seconds: float
 
 
@@ -101,14 +99,12 @@ def _run_scan(args) -> ScanRun:
             results = list(pool.imap_unordered(scan_file, jobs, chunksize=2))
     else:
         results = [scan_file(j) for j in jobs]
-    results.sort(key=lambda r: r.path)
-    claims = [c for r in results for c in r.claims]
+    scan = merge(results)
     with record.locked(p.lock):
-        rec = record.build(results, record.load(p.record), time.time())
-        record.save_claims(p.claims, claims)
+        rec = record.build(scan, record.load(p.record), time.time())
+        record.save_claims(p.claims, scan.claims)
         record.save(p.record, rec)
-    errors = [r.error for r in results if r.error]
-    return ScanRun(rec, results, claims, errors, time.time() - t0)
+    return ScanRun(rec, scan, time.time() - t0)
 
 
 def _summary(run: ScanRun, p: record.Paths) -> str:
@@ -131,8 +127,8 @@ def _summary(run: ScanRun, p: record.Paths) -> str:
     out.append(f"Estimates found: {c['found']:,} (hours {b['hours']}, days {b['days']}, weeks {b['weeks']}). "
                f"Sized at 8 working hours or more: {_n(c['big_per_1000'])} per 1,000 agent messages.")
     out.append(f"Labeled {len(rec['pairs'])}, pending {c['pending']}.")
-    if run.errors:
-        out.append(f"{len(run.errors)} files could not be read.")
+    if run.scan.errors:
+        out.append(f"{len(run.scan.errors)} files could not be read.")
     out.append(f"Wrote {p.record}")
     return "\n".join(out)
 
@@ -318,8 +314,7 @@ def cmd_again(args) -> int:
     if not rec.get("installed_at"):
         print("Not installed yet, so there is no before and after. Run agentoclock install first.")
         return 0
-    reply_ts = sorted(t for r in run.results for t in r.reply_ts)
-    sp = record.split_at(reply_ts, run.claims, record.parse_iso(rec["installed_at"]))
+    sp = record.split_at(run.scan.reply_ts, run.scan.claims, record.parse_iso(rec["installed_at"]))
     print(f"Installed {rec['installed_at']}.")
     print(f"Before: {_n(c['big_per_1000_before'])} day-size estimates per 1,000 agent messages "
           f"({sp.big_before} in {sp.messages_before:,} messages).")

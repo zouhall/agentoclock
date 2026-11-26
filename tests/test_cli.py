@@ -90,6 +90,26 @@ class ScanTest(CliCase):
         self.scan()
         self.assertEqual(self.claim_ids(), ids)
 
+    def test_a_copy_of_a_log_counts_once_and_labels_work(self):
+        self.scan()
+        r1 = self.rec()
+        src = os.path.join(self.claude, "projects", F.PROJECT, F.SESSION + ".jsonl")
+        dst = os.path.join(self.claude, "projects", "-a-fork", F.SESSION + ".jsonl")
+        os.makedirs(os.path.dirname(dst))
+        with open(src, "rb") as a, open(dst, "wb") as b:
+            b.write(a.read())
+        self.scan()
+        r2 = self.rec()
+        self.assertEqual(r2["claims"], r1["claims"])
+        self.assertEqual(r2["speed"], r1["speed"])
+        self.assertEqual([x["agent_messages"] for x in r2["sources"]], [x["agent_messages"] for x in r1["sources"]])
+        claims = record.load_claims(os.path.join(self.home, "claims.jsonl"))
+        self.assertEqual(len({c.id for c in claims}), len(claims))
+        cid = next(c.id for c in claims if c.phrase == "two days")
+        self.assertIn("⟦two days⟧", self.run_cli("case", cid))
+        self.run_cli("label", cid, "--kind", "past_fact")
+        self.assertEqual([p["id"] for p in self.rec()["pairs"]], [cid])
+
     def test_json_flag_prints_the_record(self):
         out = self.run_cli("scan", "--claude-dir", self.claude, "--codex-dir", self.codex, "--json")
         self.assertEqual(json.loads(out)["schema"], 1)

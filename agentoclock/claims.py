@@ -43,8 +43,8 @@ def size_of(said_h_lo: float) -> str:
     return "weeks"
 
 
-def claim_id(file_key: str, message_key: str, pos: int) -> str:
-    return hashlib.sha1(f"{file_key}\x00{message_key}\x00{pos}".encode()).hexdigest()[:8]
+def claim_id(message_key: str, pos: int) -> str:
+    return hashlib.sha1(f"{message_key}\x00{pos}".encode()).hexdigest()[:8]
 
 
 WORDNUM = {

@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from typing import Iterable, Iterator, List, NamedTuple, Optional, Sequence
 
 from .claims import Claim
-from .sources import FileResult
+from .sources import Merged
 from .speed import summarize
 
 SCHEMA = 1
@@ -225,23 +225,17 @@ def _day(ts: float) -> str:
     return datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%d")
 
 
-def build(results: Sequence[FileResult], old: Optional[dict], now: float) -> dict:
+def build(scan: Merged, old: Optional[dict], now: float) -> dict:
     """A fresh record from one scan. Keeps installed_at and every label from the old record."""
     old = old or {}
-    claims = [c for r in results for c in r.claims]
-    reply_ts = sorted(t for r in results for t in r.reply_ts)
-    firsts = [r.first for r in results if r.first is not None]
-    lasts = [r.last for r in results if r.last is not None]
+    claims, reply_ts, turns = scan.claims, scan.reply_ts, scan.turns
     window = {"first": None, "last": None, "days": 0}
-    if firsts:
-        f, l = _day(min(firsts)), _day(max(lasts))
+    if scan.first is not None:
+        f, l = _day(scan.first), _day(scan.last)
         window = {"first": f, "last": l,
                   "days": (datetime.strptime(l, "%Y-%m-%d") - datetime.strptime(f, "%Y-%m-%d")).days + 1}
-    sources = []
-    for agent in sorted({r.agent for r in results}):
-        rs = [r for r in results if r.agent == agent]
-        sources.append({"agent": agent, "files": len(rs), "agent_messages": sum(len(r.reply_ts) for r in rs)})
-    turns = [t for r in results for t in r.turns]
+    sources = [{"agent": agent, "files": n, "agent_messages": scan.agent_messages.get(agent, 0)}
+               for agent, n in sorted(scan.files.items())]
     by_size = {s: sum(c.size == s for c in claims) for s in SIZES}
     installed_at = old.get("installed_at")
     before = after = None

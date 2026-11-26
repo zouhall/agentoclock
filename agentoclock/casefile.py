@@ -5,7 +5,7 @@ import re
 from typing import List, NamedTuple, Optional
 
 from .claims import Claim, Hit, claim_id, find_claims
-from .sources import LogFile, Message, file_key, read_file, split_locator, streams, turn_spans
+from .sources import LogFile, Message, message_key, read_file, split_locator, streams, turn_spans
 
 MASK = "[redacted]"
 AROUND = 300  # characters each side of the estimate, about 600 in all
@@ -119,7 +119,7 @@ class Case(NamedTuple):
 
 
 def load_case(claim: Claim) -> Case:
-    path, line = split_locator(claim.locator)
+    path, _ = split_locator(claim.locator)
     try:
         by = streams(read_file(LogFile(claim.agent, path)))
     except OSError as ex:
@@ -131,7 +131,8 @@ def load_case(claim: Claim) -> Case:
     else:
         raise CaseError(f"claim {claim.id} is no longer in its log. Run agentoclock scan again.")
     msg = msgs[idx]
-    hit = next((h for h in find_claims(msg.text) if claim_id(file_key(path), str(line), h.pos) == claim.id), None)
+    key = message_key(claim.agent, msg)
+    hit = next((h for h in find_claims(msg.text) if claim_id(key, h.pos) == claim.id), None)
     if hit is None:
         raise CaseError(f"claim {claim.id} no longer matches its message. Run agentoclock scan again.")
     spans = turn_spans(msgs)

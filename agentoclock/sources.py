@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import calendar
 import glob
+import hashlib
 import json
 import os
 import re
@@ -324,7 +325,7 @@ def build_turns(agent: str, lane: str, msgs: Sequence[Message]) -> List[Turn]:
 class FileResult(NamedTuple):
     agent: str
     path: str
-    reply_ts: List[float]
+    replies: List[Tuple[float, str]]  # (ts, message_key) of each agent reply
     turns: List[Turn]
     claims: List[claims_mod.Claim]
     first: Optional[float]
@@ -332,16 +333,16 @@ class FileResult(NamedTuple):
     error: Optional[str]
 
 
-def file_key(path: str) -> str:
-    return os.path.basename(path)
+def message_key(agent: str, m: Message) -> str:
+    """A message's identity in any file. Forks and copies of a log repeat a message under another path and line."""
+    return hashlib.sha1(f"{agent}\x00{m.ts!r}\x00{m.text}".encode("utf-8", "surrogatepass")).hexdigest()
 
 
-def claims_in(agent: str, m: Message) -> List[claims_mod.Claim]:
-    path, line = split_locator(m.locator)
+def claims_in(agent: str, m: Message, key: str) -> List[claims_mod.Claim]:
     out = []
     for h in claims_mod.find_claims(m.text):
         out.append(claims_mod.Claim(
-            id=claims_mod.claim_id(file_key(path), str(line), h.pos), ts=m.ts,
+            id=claims_mod.claim_id(key, h.pos), ts=m.ts,
             date=datetime.fromtimestamp(m.ts, timezone.utc).strftime("%Y-%m-%d"), agent=agent, model=m.model,
             phrase=h.phrase, said_h_lo=h.lo_h, said_h_hi=h.hi_h, size=claims_mod.size_of(h.lo_h), rules=h.rules,
             locator=m.locator))
@@ -363,6 +364,44 @@ def scan_file(job: Tuple[LogFile, Optional[float]]) -> FileResult:
             if m.kind in ("prompt", "reply"):
                 seen.append(m.ts)
             if m.kind == "reply":
-                replies.append(m.ts)
-                found += claims_in(lf.agent, m)
+                key = message_key(lf.agent, m)
+                replies.append((m.ts, key))
+                found += claims_in(lf.agent, m, key)
     return FileResult(lf.agent, lf.path, replies, turns, found, min(seen, default=None), max(seen, default=None), None)
+
+
+class Merged(NamedTuple):
+    files: Dict[str, int]  # per agent
+    agent_messages: Dict[str, int]  # per agent
+    reply_ts: List[float]  # sorted
+    turns: List[Turn]
+    claims: List[claims_mod.Claim]
+    first: Optional[float]
+    last: Optional[float]
+    errors: List[str]
+
+
+def merge(results: Iterable[FileResult]) -> Merged:
+    """All files as one scan. A reply, turn or claim that several files hold, as forks and copies do, counts once,
+    and a claim keeps the locator of the first such file by path."""
+    files: Dict[str, int] = {}
+    replies: Dict[str, Tuple[str, float]] = {}
+    turns: Dict[Tuple[str, str, float, float], Turn] = {}
+    claims: Dict[str, claims_mod.Claim] = {}
+    firsts, lasts, errors = [], [], []
+    for r in sorted(results, key=lambda r: r.path):
+        files[r.agent] = files.get(r.agent, 0) + 1
+        for ts, key in r.replies:
+            replies.setdefault(key, (r.agent, ts))
+        for t in r.turns:
+            turns.setdefault((t.agent, t.lane, t.start_ts, t.end_ts), t)
+        for c in r.claims:
+            claims.setdefault(c.id, c)
+        firsts += [r.first] if r.first is not None else []
+        lasts += [r.last] if r.last is not None else []
+        errors += [r.error] if r.error else []
+    per_agent: Dict[str, int] = {}
+    for agent, _ in replies.values():
+        per_agent[agent] = per_agent.get(agent, 0) + 1
+    return Merged(files, per_agent, sorted(ts for _, ts in replies.values()), list(turns.values()), list(claims.values()),
+                  min(firsts, default=None), max(lasts, default=None), errors)
