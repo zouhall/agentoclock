@@ -76,6 +76,43 @@ class ReviewLeakTest(unittest.TestCase):
             self.assertEqual(redact(text), text)
 
 
+class SecondReviewLeakTest(unittest.TestCase):
+    """Secret shapes the second review found unmasked. Every fake secret is assembled here, at run time."""
+
+    def test_each_shape_is_masked(self):
+        pw = "Hunter" + "2" + "horse"
+        hexy = "".join("0123456789abcdef"[(i * 7 + 3) % 16] for i in range(24))
+        cases = {
+            "url with an empty user": ("redis://:" + pw + "@cache:6379/0", pw),
+            "--password with a space": (f"mysqladmin --password {pw} status", pw),
+            "--passwd": (f"tool --passwd {pw}", pw),
+            "--pass": (f"openssl enc --pass {pw}", pw),
+            "mysql -pPASS": (f"mysql -u root -p{pw} app", pw),
+            "docker login -p": (f"docker login -u me -p {pw} registry", pw),
+            "sshpass -p": (f"sshpass -p '{pw}' ssh host", pw),
+            "the secret is": (f"The secret is {pw}.", pw),
+            "the api key is": (f"the api key is {pw}", pw),
+            "the password was": (f"the password was {pw}", pw),
+            "the passphrase is": (f"The passphrase is: {pw}", pw),
+            ".netrc line": (f"machine example.org login me password {pw}", pw),
+            ".netrc default line": (f"default login me password {pw}", pw),
+            "lowercase hex of 24": (f"session {hexy} expired", hexy),
+            "lowercase hex of 20 after _": ("id_" + hexy[:20], hexy[:20]),
+        }
+        for name, (text, secret) in cases.items():
+            with self.subTest(name=name):
+                out = redact(text)
+                self.assertNotIn(secret, out)
+                self.assertIn("[redacted]", out)
+
+    def test_near_misses_keep_their_text(self):
+        for text in ("Reset the password from the settings page.", "Store the password in the vault.",
+                     "commit 1a2b3c4 is on main", "Use the --pass-through mode.", "Run git log -p", "abcdefabcdefabcdefabcdef",
+                     "12345678901234567890 rows"):
+            with self.subTest(text=text):
+                self.assertEqual(redact(text), text)
+
+
 class PrivateDetailTest(unittest.TestCase):
     def test_emails_and_ip_addresses_are_masked(self):
         mail = "sam" + "@" + "example.org"

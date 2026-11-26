@@ -32,10 +32,11 @@ REDACTIONS = [
     re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=\-]{6,}"),
     re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b"),
     re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b"),
+    re.compile(r"(?<![A-Za-z0-9])(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{20,31}(?![A-Za-z0-9])"),  # lowercase hex
 ]
 PEM = re.compile(r"-----BEGIN[^\n]*?-----.*?(?:-----END[^\n]*?-----|\Z)", re.S)
 # Secrets behind a name or a scheme. Group 1 is kept, the value after it is masked.
-URL_PASSWORD = re.compile(r"(?i)(\b[a-z][a-z0-9+.\-]*://[^\s/:@]+:)" + _UNMASKED + r"[^\s/@]+(?=@)")
+URL_PASSWORD = re.compile(r"(?i)(\b[a-z][a-z0-9+.\-]*://[^\s/:@]*:)" + _UNMASKED + r"[^\s/@]+(?=@)")
 AUTHORIZATION = re.compile(r"(?i)(\bauthorization[\"']?\s*[:=]\s*)" + _UNMASKED + r"(\"[^\"\n]*\"|'[^'\n]*'|[^\"'\n,;}\]]+)")
 _SECRET_WORDS = r"password|passwd|pwd|secret|token|api[_\-]?key|apikey|access[_\-]?key|private[_\-]?key|auth|credential"
 SECRET_PAIR = re.compile(
@@ -44,7 +45,12 @@ SECRET_PAIR = re.compile(
     r"|[\w.\-]*[a-z](?:Pass|Pw|Key))"  # the same in camelCase: dbPass, stripeKey
     r"[\"']?\s*[:=]\s*)" + _UNMASKED + _VALUE)
 USER_FLAG = re.compile(r"((?<![\w\-])(?:-u|--user)(?:[ \t]+|=))" + _UNMASKED + _VALUE)
-SAID_SECRET = re.compile(r"(?i)(\b(?:password|token)\s+is:?\s+)" + _UNMASKED + _VALUE)
+# mysql -pPASS, sshpass -p PASS, --password PASS. Also masks a port after -p, which is fine.
+PASS_FLAG = re.compile(r"((?<![\w\-])(?:--pass(?:word|wd)?(?:[ \t]+|=)|-p[ \t]*))" + _UNMASKED + _VALUE)
+SAID_SECRET = re.compile(r"(?i)(\b(?:password|passphrase|secret|token|key)\s+(?:is|was):?\s+)" + _UNMASKED + _VALUE)
+# .netrc: machine HOST login USER password PASS. A bare "password " counts only on a line with login or machine.
+NETRC_LINE = re.compile(r"(?i)\b(?:login|machine)[ \t]")
+NETRC_PASSWORD = re.compile(r"(?i)(\bpassword[ \t]+)" + _UNMASKED + r"(\S+)")
 LONG_RUN = re.compile(r"[A-Za-z0-9+/=_\-]{20,}")
 
 
@@ -71,8 +77,10 @@ def redact(text: str) -> str:
     text = AUTHORIZATION.sub(_keep_name, text)
     for rx in REDACTIONS:
         text = rx.sub(MASK, text)
-    for rx in (SECRET_PAIR, USER_FLAG, SAID_SECRET):
+    for rx in (SECRET_PAIR, USER_FLAG, PASS_FLAG, SAID_SECRET):
         text = rx.sub(_keep_name, text)
+    text = "\n".join(NETRC_PASSWORD.sub(_keep_name, line) if NETRC_LINE.search(line) else line
+                     for line in text.split("\n"))
     return LONG_RUN.sub(_long_run, text)
 
 
