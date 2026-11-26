@@ -112,6 +112,37 @@ class FalsePositiveTest(unittest.TestCase):
             self.assertEqual(find_claims(text)[0].rules, ["can_in"], text)
 
 
+class MissedShapesTest(unittest.TestCase):
+    """Estimate shapes the review found missing. Each gives its hours, and a near miss gives nothing."""
+
+    def hours(self, text):
+        return [(h.lo_h, h.hi_h) for h in find_claims(text)]
+
+    def test_each_shape_and_its_near_miss(self):
+        shapes = {
+            "single unit after a label": (["Effort: a day", "Effort: one week", "Estimate: a full day"],
+                                          [[(8, 8)], [(40, 40)], [(8, 8)]], ["Status: a day behind."]),
+            "dash or bare ETA": (["Effort — 2 days", "ETA 2 days"], [[(16, 16)], [(16, 16)]],
+                                 ["Beta — 2 weeks", "Meta 2 days"]),
+            "person units": (["About 40 person-hours.", "Roughly 120 man-hours.", "That is 3 developer-days."],
+                             [[(40, 40)], [(120, 120)], [(24, 24)]], ["Ask 3 developers, then wait 2 days."]),
+            "it will take": (["This will take roughly 2–3 days.", "It would take about a week.", "It'll take 2 days."],
+                             [[(16, 24)], [(40, 40)], [(16, 16)]], ["The parcel will take about 2 weeks.", "It took about a week."]),
+            "bare unit in an effort table": (["| Task | Effort |\n|---|---|\n| Importer | 2h |\n| Exporter | 3d |",
+                                              "| Step | Estimate (days) |\n|---|---|\n| Port | 1.5d |"],
+                                             [[(2, 2), (24, 24)], [(12, 12)]],
+                                             ["| Task | Date |\n|---|---|\n| Importer | 3d |",
+                                              "| Task | Size |\n|---|---|\n| Importer | 3d |", "Render it in 3d first."]),
+        }
+        for name, (yes, want, no) in shapes.items():
+            for text, w in zip(yes, want):
+                with self.subTest(shape=name, text=text):
+                    self.assertEqual(self.hours(text), w)
+            for text in no:
+                with self.subTest(shape=name, near_miss=text):
+                    self.assertEqual(find_claims(text), [])
+
+
 class IdentifierTest(unittest.TestCase):
     def test_an_identifier_after_dev_is_not_part_of_the_phrase(self):
         self.assertEqual(find_claims("That is weeks of dev_widget_portal_v2 work."), [])

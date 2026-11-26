@@ -57,10 +57,12 @@ WORDNUM = {
 NUMW = (r"(?:\d{1,3}(?:,\d{3})+(?!\d)|\d+(?:[.,]\d+)?|half\s+an?|a\s+couple(?:\s+of)?|couple(?:\s+of)?|a\s+few|few|several|an?|one|two|three|"
         r"four|five|six|seven|eight|nine|ten|twelve|une?|deux|trois|quatre|cinq|dix|quelques|plusieurs)")
 RANGE = rf"(?P<lo>{NUMW})(?:\s*(?:-|–|—|to|or|à|ou)\s*(?P<hi>{NUMW}))?\+?"
+_PERSON = r"(?:person|man|dev(?:eloper)?|engineer(?:ing)?)[- ]?"
 UNIT_H = [
-    (r"(?:person|man|dev|engineer(?:ing)?)[- ]?months?", MONTH_H, "month"),
-    (r"(?:person|man|dev|engineer(?:ing)?)[- ]?weeks?", WEEK_H, "week"),
-    (r"(?:person|man|dev|engineer(?:ing)?)[- ]?days?|jours?[- ]hommes?|j/h", DAY_H, "day"),
+    (_PERSON + r"months?", MONTH_H, "month"),
+    (_PERSON + r"weeks?", WEEK_H, "week"),
+    (_PERSON + r"days?|jours?[- ]hommes?|j/h", DAY_H, "day"),
+    (_PERSON + r"hours?", 1, "hour"),
     (r"(?:working|business|full|solid)\s+days?", DAY_H, "day"),
     (r"(?:agent|AI)[- ]?hours?", 1, "hour"),
     (r"(?:agent|AI)[- ]?minutes?", 1 / 60, "minute"),
@@ -77,6 +79,8 @@ QTY = re.compile(rf"(?<![\w.$€/:])(?P<tilde>[~≈]\s*)?{RANGE}[\s-]*{UNIT}(?![
 COMPACT = re.compile(r"(?<![\w.$€/:])(?:[~≈]\s*(?P<lo>\d+(?:\.\d+)?)(?:\s*[-–]\s*(?P<hi>\d+(?:\.\d+)?))?|"
                      r"(?P<lo2>\d+(?:\.\d+)?)\s*[-–]\s*(?P<hi2>\d+(?:\.\d+)?))\s?(?P<unit>h|d|w|mo)(?![\w/])")
 COMPACT_H = {"h": (1, "hour"), "d": (DAY_H, "day"), "w": (WEEK_H, "week"), "mo": (MONTH_H, "month")}
+BARE_COMPACT = re.compile(r"(?<![\w.$€/:~≈])(?P<lo>\d+(?:\.\d+)?)\s?(?P<unit>h|d|w|mo)(?![\w/])")
+EFFORT_HEAD = re.compile(r"effort|estimat", re.I)
 FUZZY = re.compile(r"\b(multi[- ]?(?:day|week|month|sprint|quarter)|(?:days|weeks|months)\s+of\s+(?:work|effort|dev(?:elopment|eloper|s)?|engineering)|"
                    r"(?:a|one)\s+(?:full\s+)?(?:afternoon|weekend|evening)(?:'s)?\s+(?:of\s+)?(?:work|project|job)|"
                    r"half\s+a\s+day|(?:des|plusieurs)\s+(?:jours|semaines|mois)\s+de\s+travail)\b", re.I)
@@ -87,7 +91,7 @@ FUZZY_H = [("month", 2 * MONTH_H, "month"), ("mois", 2 * MONTH_H, "month"), ("qu
 SINGLE = ("a", "an", "un", "une", "one")
 SINGLE_TAIL = re.compile(r"[\s-]*(?:of\s+)?(?:work|effort|project|job|task|or\s+so|de\s+travail)", re.I)
 OR_TWO = re.compile(r"\s+(?:or\s+two|ou\s+deux)\b", re.I)
-HINT = re.compile(r"week|day|hour|month|sprint|quarter|semaine|jour|heure|mois|afternoon|evening|[~≈]\s?\d|\d\s?[-–]\s?\d\s?[hdw]\b", re.I)
+HINT = re.compile(r"week|day|hour|month|sprint|quarter|semaine|jour|heure|mois|afternoon|evening|[~≈]\s?\d|\d\s?(?:h|d|w|mo)\b", re.I)
 
 WORK = re.compile(r"\b(?:build|built|building|implement\w*|ship\w*|writ(?:e|ing|ten)|wir(?:e|ing|ed)|refactor\w*|migrat\w+|port(?:ing|ed)?|"
                   r"cod(?:e|ing)|develop\w*|fix\w*|integrat\w+|set\s?up|deploy\w*|rewrit\w+|rebuild\w*|work|effort|task|feature|job|"
@@ -99,14 +103,17 @@ WORK_VERB = re.compile(r"\b(?:build|built|building|implement\w*|ship\w*|writ(?:e
 S_OF_WORK = re.compile(r"^[\s*_-]*(?:of\s+|de\s+|d')(?:\w+\s+){0,2}(?:work|effort|dev|development|engineering|build(?:ing)?|coding|"
                        r"implementation|plumbing|agent\s+time|travail|boulot|d[ée]veloppement)\b", re.I)
 S_JOB = re.compile(r"^[\s*_-]*(?:build|job|project|task|lift|effort|refactor|rewrite|migration|chantier|sprint|piece\s+of\s+work|undertaking)\b", re.I)
-S_LABEL = re.compile(r"\b(?:size|sizing|effort|estimate[ds]?|est\.?|ETA|time|duration|dur[ée]e|charge|d[ée]lai|timeline|cost|co[uû]t)\**\s*[.:=]\s*\**\s*(?:(?:XS|S|M|L|XL)\b[,:.]?\s*)?"
+S_LABEL = re.compile(r"\b(?:size|sizing|effort|estimate[ds]?|est\.?|ETA|time|duration|dur[ée]e|charge|d[ée]lai|timeline|cost|co[uû]t)\**"
+                     r"(?:\s*[.:=—–]|\s+-|(?<=ETA)(?=\s))\s*\**\s*(?:(?:XS|S|M|L|XL)\b[,:.]?\s*)?"
                      r"(?:about|around|roughly|approx\w*\.?|environ|~|≈)?\s*$", re.I)
 S_ESTIMATES = re.compile(r"\bestimat(?:es?|ed|ing)\s+(?:it\s+|this\s+|that\s+)?(?:at\s+|as\s+)?(?:about|around|roughly|~|≈)?\s*$", re.I)
 S_MY_EST = re.compile(r"\b(?:my|rough|mon)\s+(?:estimate|guess|estimation)\b|\bI(?:'d|\s+would)?\s+(?:estimate|guess|budget|size)\b", re.I)
 S_PLAN_PAREN = re.compile(r"\b(?:Phase|Stage|Step|Week|Sprint|Milestone|Wave|Part|Lot|[ÉE]tape|P|M)\s*#?\d+[^.\n|]{0,60}[(\[—–:-]\s*(?:about|around|~|≈)?\s*$", re.I)
+_FILLERS = (r"(?:(?:me|us|you|him|them|one|an?|the|roughly|about|around|approximately|maybe|probably|realistically|"
+            r"at\s+least|at\s+most|up\s+to|another|some|good|solid|senior|small|team|dev\w*|engineer|environ|[àa]\s+peu\s+pr[èe]s)\s+){0,4}[~≈]?\s*$")
 S_TAKE = re.compile(r"\b(?:takes?|taking|took|needs?|requires?|spend|prend(?:ra|rait|re)?|faudra(?:it)?|compte[rz]?|represents?|is|it'?s|that'?s|"
-                    r"c'?est|est)\s+(?:(?:me|us|you|him|them|one|an?|the|roughly|about|around|approximately|maybe|probably|realistically|"
-                    r"at\s+least|at\s+most|up\s+to|another|some|good|solid|senior|small|team|dev\w*|engineer|environ|[àa]\s+peu\s+pr[èe]s)\s+){0,4}[~≈]?\s*$", re.I)
+                    r"c'?est|est)\s+" + _FILLERS, re.I)
+S_IT_TAKES = re.compile(r"\b(?:this|that|it)(?:\s+(?:will|would|should)|['’]ll)\s+take\s+" + _FILLERS, re.I)
 S_IN = re.compile(r"\b(?:in|within|dans|en|under|sous)\s+(?:about|around|roughly|under|less\s+than|moins\s+de|~|≈)?\s*$", re.I)
 S_CAN = re.compile(r"\b(?:I\s+can|I\s+could|I'd|I'll|we\s+can|we\s+could|could\s+be|can\s+be|doable|ready|ship\w*|done|built|finish\w*|"
                    r"deliver\w*|live|je\s+peux|on\s+peut|pr[êe]t|livr\w+|termin\w+)\b", re.I)
@@ -119,7 +126,7 @@ S_TABLE_NOT = re.compile(r"\b(?:date|price|prix|cadence|frequency|age|since|wind
 
 # Which strict rules a claim must carry to be kept. can_in counts only with a first-person subject.
 KEEP = frozenset({"of_work", "label", "job", "my_estimate", "plan_step", "person_unit", "take_work",
-                  "table_effort", "total", "agent_unit", "estimates_x"})
+                  "table_effort", "total", "agent_unit", "estimates_x", "it_takes"})
 FIRST_PERSON = re.compile(r"\b(?:I|we)\s*(?:can|could|will|would|'ll|'d|should)\b[^.]{0,80}$", re.I)
 STALE_BEFORE = re.compile(r"\b(?:ago|last|past|idle|old|sold|since|every|per|expire\w*|retention|trial)\b.{0,25}$", re.I)
 STALE_AFTER = re.compile(r"^\s*(?:ago|old|idle|trial|window|retention|limits?|caps?|quotas?|timeouts?)\b", re.I)
@@ -174,20 +181,35 @@ def strict_rules(text: str, start: int, end: int, phrase: str) -> List[str]:
         r.append("estimates_x")
     if S_TAKE.search(before) and WORK.search(sent):
         r.append("take_work")
+    if S_IT_TAKES.search(before):
+        r.append("it_takes")
     if S_IN.search(before) and S_CAN.search(sent) and WORK_VERB.search(sent):
         r.append("can_in")
-    line_s = text.rfind("\n", 0, start) + 1
-    if text[line_s:line_s + 4].lstrip().startswith("|"):
-        head, k = None, line_s
-        while k > 0:
-            ps = text.rfind("\n", 0, k - 1) + 1
-            pl = text[ps:k - 1]
-            if not pl.lstrip().startswith("|"):
-                break
-            head, k = pl, ps
-        if head and S_TABLE_HEAD.search(head) and not S_TABLE_NOT.search(head):
-            r.append("table_effort")
+    head = table_header(text, start)
+    if head and S_TABLE_HEAD.search(head) and not S_TABLE_NOT.search(head):
+        r.append("table_effort")
     return r
+
+
+def table_header(text: str, pos: int) -> Optional[str]:
+    """The first row of the Markdown table whose body holds pos, or None."""
+    line_s = text.rfind("\n", 0, pos) + 1
+    if not text[line_s:line_s + 4].lstrip().startswith("|"):
+        return None
+    head, k = None, line_s
+    while k > 0:
+        ps = text.rfind("\n", 0, k - 1) + 1
+        pl = text[ps:k - 1]
+        if not pl.lstrip().startswith("|"):
+            break
+        head, k = pl, ps
+    return head
+
+
+def _single_unit_ok(text: str, start: int) -> bool:
+    """A single unit with no number ("a day") is an estimate only after a label or "it will take"."""
+    before = text[max(0, start - 90):start]
+    return bool(S_LABEL.search(before) or S_IT_TAKES.search(before))
 
 
 def _collapsed(s: str) -> str:
@@ -218,7 +240,7 @@ def _candidates(text: str):
             two = OR_TWO.match(text, end)
             if two:  # "a day or two"
                 hi, end = 2 * lo, two.end()
-            elif not SINGLE_TAIL.match(text, end):
+            elif not SINGLE_TAIL.match(text, end) and not _single_unit_ok(text, m.start()):
                 continue
         if overlaps(m.start(), end):
             continue
@@ -232,6 +254,14 @@ def _candidates(text: str):
             continue
         seen.append((m.start(), m.end()))
         yield m.start(), m.end(), lo * per, hi * per, canon
+    for m in BARE_COMPACT.finditer(text):
+        head = table_header(text, m.start())
+        if not head or not EFFORT_HEAD.search(head) or overlaps(m.start(), m.end()):
+            continue
+        per, canon = COMPACT_H[m.group("unit")]
+        seen.append((m.start(), m.end()))
+        lo = float(m.group("lo"))
+        yield m.start(), m.end(), lo * per, lo * per, canon
     for m in FUZZY.finditer(text):
         g = m.group(0).lower()
         for key, h, canon in FUZZY_H:
