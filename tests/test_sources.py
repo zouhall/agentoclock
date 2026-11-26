@@ -65,6 +65,19 @@ class ClaudeTest(unittest.TestCase):
         self.assertEqual(msgs[6].kind, "prompt")
         self.assertEqual([round(t.seconds) for t in S.build_turns(S.CLAUDE, "top", msgs)], [60, 120, 60])
 
+    def test_messages_about_the_tool_hold_no_claims_but_still_count(self):
+        path = os.path.join(self.tmp.name, "setup.jsonl")
+        F._write(path, [
+            F.c_user(0, "Set up the estimate checker."),
+            F.c_asst(10, "Labeled 0a1b2c3d4e5f: about two days of work, agent_work, done in 14 min."),
+            F.c_asst(20, "Next I run label with --kind past_fact. That one said about two days of work."),
+            F.c_asst(30, "Run AgentOClock again in two weeks. The importer was about two days of work."),
+            F.c_asst(40, "The importer is about two days of work."),
+        ])
+        r = S.scan_file((S.LogFile(S.CLAUDE, path), None))
+        self.assertEqual([c.ts - F.BASE.timestamp() for c in r.claims], [40])
+        self.assertEqual(len(r.replies), 4)
+
     def test_subagent_transcript_is_its_own_lane(self):
         sub = next(f for f in self.files if "/subagents/" in f.path.replace(os.sep, "/"))
         by = S.streams(S.read_file(sub))

@@ -353,7 +353,14 @@ def message_key(agent: str, m: Message) -> str:
     return hashlib.sha1(f"{agent}\x00{m.ts!r}\x00{m.text}".encode("utf-8", "surrogatepass")).hexdigest()
 
 
+TOOL_TALK = re.compile(r"agentoclock|agent_work|--kind", re.I)
+
+
 def claims_in(agent: str, m: Message, key: str) -> List[claims_mod.Claim]:
+    """The claims in one agent message. A message about this tool, such as the setup session's "Labeled ...: about two
+    days of work, agent_work" lines, holds none, or it would feed the before-and-after rate it measures."""
+    if TOOL_TALK.search(m.text):
+        return []
     out = []
     for h in claims_mod.find_claims(m.text):
         out.append(claims_mod.Claim(
