@@ -182,10 +182,13 @@ def read_claude(path: str) -> List[Tuple[str, Message]]:
                     out.append((lane, Message(ts, "assistant", "reply" if text.strip() else "tool", text, model, loc)))
                 continue
             origin = d.get("origin")
+            head = text.lstrip()
             if tool:
                 k = "tool"
-            elif text.lstrip().startswith(WAKE_PREFIX):
+            elif head.startswith(WAKE_PREFIX):
                 k = "wake"
+            elif head.startswith("<command-") and "<command-name>" in head:
+                k = "prompt"  # the echo of a slash command the person typed
             elif (d.get("isMeta") or d.get("isCompactSummary") or d.get("isVisibleInTranscriptOnly")
                   or (isinstance(origin, dict) and origin.get("kind") not in (None, "human"))):
                 k = "meta"
@@ -284,13 +287,20 @@ def streams(rows: Iterable[Tuple[str, Message]]) -> Dict[str, List[Message]]:
 
 AGENT_KINDS = ("reply", "tool")
 TURN_STARTS = ("prompt", "wake")
+# A skill expansion, hook output or other injected message that arrives after this much idle time woke the agent.
+IDLE_SPLIT_S = 300
 
 
 def turn_spans(msgs: Sequence[Message]) -> List[Tuple[int, int]]:
-    """(start index, last agent event index) for each turn that has an agent event."""
+    """(start index, last agent event index) for each turn that has an agent event.
+
+    A prompt or a wake starts a turn. So does any other user message, tool results aside, that comes more than
+    IDLE_SPLIT_S after the turn's last agent event, because the wait before it is not agent work.
+    """
     spans, start, last = [], None, None
     for i, m in enumerate(msgs):
-        if m.kind in TURN_STARTS:
+        woke = m.role == "user" and m.kind == "meta" and last is not None and m.ts - msgs[last].ts > IDLE_SPLIT_S
+        if m.kind in TURN_STARTS or woke:
             if start is not None and last is not None:
                 spans.append((start, last))
             start, last = i, None

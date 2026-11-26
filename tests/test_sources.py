@@ -48,6 +48,23 @@ class ClaudeTest(unittest.TestCase):
         turns = S.build_turns(S.CLAUDE, "top", S.streams(S.read_claude(path))["top"])
         self.assertEqual([round(t.seconds) for t in turns], [60, 60, 30])
 
+    def test_a_slash_command_is_a_prompt_and_an_injected_message_after_idle_starts_a_turn(self):
+        path = os.path.join(self.tmp.name, "idle.jsonl")
+        F._write(path, [
+            F.c_user(0, "Tidy the README."),
+            F.c_asst(60, "Done."),
+            F.c_user(3600, "Base directory for this skill: /skills/x", isMeta=True),
+            F.c_asst(3660, "Picked up the skill."),
+            F.c_user(3700, "<system-reminder>Stay brief.</system-reminder>", isMeta=True),
+            F.c_asst(3720, "Still on it."),
+            F.c_user(7200, "<command-name>/review</command-name>\n<command-message>review</command-message>"),
+            F.c_user(7201, "Review the open diff.", isMeta=True),
+            F.c_asst(7260, "Reviewed."),
+        ])
+        msgs = S.streams(S.read_claude(path))["top"]
+        self.assertEqual(msgs[6].kind, "prompt")
+        self.assertEqual([round(t.seconds) for t in S.build_turns(S.CLAUDE, "top", msgs)], [60, 120, 60])
+
     def test_subagent_transcript_is_its_own_lane(self):
         sub = next(f for f in self.files if "/subagents/" in f.path)
         by = S.streams(S.read_file(sub))
