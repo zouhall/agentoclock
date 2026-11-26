@@ -79,6 +79,13 @@ def _n(x) -> str:
     return "n/a" if x is None else f"{x:,}" if isinstance(x, int) else f"{x:g}"
 
 
+def _changed_since(path: str, since: float) -> bool:
+    try:
+        return os.path.getmtime(path) >= since
+    except OSError:
+        return False  # gone since discover listed it
+
+
 class ScanRun(NamedTuple):
     record: dict
     scan: Merged
@@ -88,10 +95,10 @@ class ScanRun(NamedTuple):
 def _run_scan(args) -> ScanRun:
     t0 = time.time()
     p = _paths(args)
-    files = discover(_roots(args))
+    files = discover(_roots(args), explicit=bool(args.claude_dir or args.codex_dir))
     since = time.time() - args.since * 86400 if args.since else None
     if since is not None:
-        files = [f for f in files if os.path.getmtime(f.path) >= since]
+        files = [f for f in files if _changed_since(f.path, since)]
     jobs = [(f, since) for f in files]
     workers = min(os.cpu_count() or 1, 8)
     if len(jobs) > 8 and workers > 1:

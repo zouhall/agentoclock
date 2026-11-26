@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 from datetime import datetime, timezone
 from typing import Dict, Iterable, List, NamedTuple, Optional, Sequence, Tuple
 
@@ -65,26 +66,40 @@ def default_roots() -> Dict[str, List[str]]:
             CODEX: _roots("CODEX_HOME", ".codex", ".codex")}
 
 
-def _log_dirs(agent: str, root: str) -> List[str]:
+def _log_dirs(agent: str, root: str, explicit: bool) -> List[str]:
     subs = ("projects",) if agent == CLAUDE else ("sessions", "archived_sessions")
     found = [os.path.join(root, s) for s in subs if os.path.isdir(os.path.join(root, s))]
-    return found or [root]
+    return found or ([root] if explicit else [])
 
 
-def discover(roots: Dict[str, Sequence[str]]) -> List[LogFile]:
-    """Every .jsonl log under the roots, deduped by real path, largest first."""
-    seen, out = set(), []
+def _size(path: str) -> Optional[int]:
+    """Size of a regular file, or None when it is not one or is gone by now."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return st.st_size if stat.S_ISREG(st.st_mode) else None
+
+
+def discover(roots: Dict[str, Sequence[str]], explicit: bool = False) -> List[LogFile]:
+    """Every .jsonl log under the roots, deduped by real path, largest first.
+
+    An auto-discovered root is read only in its log folders. A root the person named (explicit) with no log folder
+    is read whole.
+    """
+    seen, sized = set(), []
     for agent in (CLAUDE, CODEX):
         for root in roots.get(agent, ()):
-            for d in _log_dirs(agent, root):
+            for d in _log_dirs(agent, root, explicit):
                 for p in glob.glob(os.path.join(d, "**", "*.jsonl"), recursive=True):
                     real = os.path.realpath(p)
-                    if real in seen or not os.path.isfile(real):
+                    size = None if real in seen else _size(real)
+                    if size is None:
                         continue
                     seen.add(real)
-                    out.append(LogFile(agent, real))
-    out.sort(key=lambda f: (-os.path.getsize(f.path), f.path))
-    return out
+                    sized.append((size, LogFile(agent, real)))
+    sized.sort(key=lambda x: (-x[0], x[1].path))
+    return [f for _, f in sized]
 
 
 # --- timestamps -------------------------------------------------------------
@@ -352,9 +367,13 @@ def claims_in(agent: str, m: Message, key: str) -> List[claims_mod.Claim]:
 def scan_file(job: Tuple[LogFile, Optional[float]]) -> FileResult:
     lf, since = job
     try:
-        by = streams(read_file(lf))
-    except (OSError, UnicodeError) as ex:
+        return _scan(lf, since)
+    except Exception as ex:  # a line in a shape no reader expects costs its file, not the whole scan
         return FileResult(lf.agent, lf.path, [], [], [], None, None, f"{type(ex).__name__}: {ex}")
+
+
+def _scan(lf: LogFile, since: Optional[float]) -> FileResult:
+    by = streams(read_file(lf))
     replies, turns, found, seen = [], [], [], []
     for lane, msgs in by.items():
         turns += [t for t in build_turns(lf.agent, lane, msgs) if since is None or t.start_ts >= since]

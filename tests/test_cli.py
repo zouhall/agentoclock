@@ -12,7 +12,7 @@ import time
 import unittest
 from unittest import mock
 
-from agentoclock import record
+from agentoclock import cli, record, sources
 from agentoclock.claims import Claim
 from agentoclock.cli import labeling_order, main
 
@@ -113,6 +113,36 @@ class ScanTest(CliCase):
     def test_json_flag_prints_the_record(self):
         out = self.run_cli("scan", "--claude-dir", self.claude, "--codex-dir", self.codex, "--json")
         self.assertEqual(json.loads(out)["schema"], 1)
+
+
+class MalformedLogTest(CliCase):
+    def test_a_malformed_line_costs_its_file_not_the_scan(self):
+        t = F.at(100)
+        claude = [
+            '{"type":"user","message":"a string","timestamp":"%s"}' % t,
+            '{"type":"user","message":{"content":"hi"},"timestamp":1763000000}',
+            '{"type":"user","message":{"content":' + "[" * 50000 + "]" * 50000 + '},"timestamp":"%s"}' % t,
+            '{"type":"assistant","message":{"content":[{"type":"text","text":5}]},"timestamp":"%s"}' % t,
+        ]
+        codex = [
+            '{"timestamp":"%s","type":"response_item","payload":"a string"}' % t,
+            '{"timestamp":"%s","type":"session_meta","payload":"a string"}' % t,
+            '{"timestamp":"%s","type":"response_item","payload":{"type":"message","role":"user",'
+            '"content":[{"type":"input_text","text":7}]}}' % t,
+        ]
+        for i, line in enumerate(claude):
+            F._write(os.path.join(self.claude, "projects", "bad", "bad%d.jsonl" % i), [line])
+        for i, line in enumerate(codex):
+            F._write(os.path.join(self.codex, "sessions", "2026", "11", "22", "rollout-bad%d.jsonl" % i), [line])
+        self.assertIn("7 files could not be read", self.scan())
+        self.assertEqual([x["agent_messages"] for x in self.rec()["sources"]], [5, 3])
+
+    def test_a_file_that_vanishes_after_listing_is_skipped(self):
+        gone = sources.LogFile(sources.CLAUDE, os.path.join(self.tmp.name, "gone.jsonl"))
+        real = sources.discover
+        with mock.patch.object(cli, "discover", lambda *a, **k: real(*a, **k) + [gone]):
+            self.run_cli("scan", "--claude-dir", self.claude, "--codex-dir", self.codex, "--since", "100000")
+        self.assertEqual(self.rec()["claims"]["agent_messages"], 8)
 
 
 class LabelTest(CliCase):

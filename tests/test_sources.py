@@ -79,6 +79,12 @@ class ClaudeTest(unittest.TestCase):
         self.assertEqual([round(t.seconds) for t in S.build_turns(S.CLAUDE, "top", by["top"])], [20])
         self.assertEqual([round(t.seconds) for t in S.build_turns(S.CLAUDE, "sub", by["sub"])], [8])
 
+    def test_auto_discovery_reads_only_the_log_folders(self):
+        bare = os.path.join(self.tmp.name, "bare")
+        F._write(os.path.join(bare, "plugins", "cache", "notes.jsonl"), [F.c_user(0, "not a log")])
+        self.assertEqual(S.discover({S.CLAUDE: [bare]}), [])
+        self.assertEqual(len(S.discover({S.CLAUDE: [bare]}, explicit=True)), 1)
+
     def test_discover_dedupes_symlinked_roots(self):
         twin = os.path.join(self.tmp.name, "twin")
         os.makedirs(twin)
