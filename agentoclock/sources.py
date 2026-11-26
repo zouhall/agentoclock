@@ -21,7 +21,7 @@ TOP, SUB = "top", "sub"
 class Message(NamedTuple):
     ts: float
     role: str  # "user" | "assistant"
-    kind: str  # "prompt" | "reply" | "tool" | "meta"
+    kind: str  # "prompt" | "wake" | "reply" | "tool" | "meta"
     text: str
     model: Optional[str]
     locator: str  # "<path>#<line>"
@@ -146,6 +146,8 @@ def _claude_text(content) -> Tuple[str, bool, bool]:
 
 # Claude Code writes API errors, usage-limit notices and "no response requested" as assistant lines from this model.
 SYNTHETIC = "<synthetic>"
+# A finished background task or delegate re-invokes the agent. The wait before it is not agent work, so it starts a new turn.
+WAKE_PREFIX = "<task-notification"
 
 
 def read_claude(path: str) -> List[Tuple[str, Message]]:
@@ -182,6 +184,8 @@ def read_claude(path: str) -> List[Tuple[str, Message]]:
             origin = d.get("origin")
             if tool:
                 k = "tool"
+            elif text.lstrip().startswith(WAKE_PREFIX):
+                k = "wake"
             elif (d.get("isMeta") or d.get("isCompactSummary") or d.get("isVisibleInTranscriptOnly")
                   or (isinstance(origin, dict) and origin.get("kind") not in (None, "human"))):
                 k = "meta"
@@ -279,13 +283,14 @@ def streams(rows: Iterable[Tuple[str, Message]]) -> Dict[str, List[Message]]:
 # --- turns ------------------------------------------------------------------
 
 AGENT_KINDS = ("reply", "tool")
+TURN_STARTS = ("prompt", "wake")
 
 
 def turn_spans(msgs: Sequence[Message]) -> List[Tuple[int, int]]:
-    """(prompt index, last agent event index) for each turn that has an agent event."""
+    """(start index, last agent event index) for each turn that has an agent event."""
     spans, start, last = [], None, None
     for i, m in enumerate(msgs):
-        if m.kind == "prompt":
+        if m.kind in TURN_STARTS:
             if start is not None and last is not None:
                 spans.append((start, last))
             start, last = i, None

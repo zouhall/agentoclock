@@ -26,7 +26,7 @@ class ClaudeTest(unittest.TestCase):
         kinds = [(int(m.ts - F.BASE.timestamp()), m.kind) for m in self.top()]
         self.assertEqual(kinds, [
             (0, "prompt"), (5, "reply"), (10, "tool"), (20, "tool"), (25, "meta"), (30, "tool"), (40, "tool"),
-            (600, "reply"), (700, "meta"), (3600, "prompt"), (3660, "meta"), (3700, "reply"), (3800, "meta"),
+            (600, "reply"), (700, "wake"), (3600, "prompt"), (3660, "meta"), (3700, "reply"), (3800, "meta"),
             (7200, "prompt"), (7230, "reply"),
         ])
 
@@ -34,6 +34,19 @@ class ClaudeTest(unittest.TestCase):
         turns = S.build_turns(S.CLAUDE, "top", self.top())
         self.assertEqual([round(t.seconds) for t in turns], [600, 100, 30])
         self.assertEqual(turns[0].model, "claude-opus-5-5")
+
+    def test_a_wake_after_a_wait_starts_a_new_turn(self):
+        path = os.path.join(self.tmp.name, "wake.jsonl")
+        F._write(path, [
+            F.c_user(0, "Run the build in the background."),
+            F.c_asst(60, "Started. I will report when it finishes."),
+            F.c_user(1800, "<task-notification>background build finished</task-notification>"),
+            F.c_asst(1860, "The build is green."),
+            F.c_user(3600, "Thanks."),
+            F.c_asst(3630, "Done."),
+        ])
+        turns = S.build_turns(S.CLAUDE, "top", S.streams(S.read_claude(path))["top"])
+        self.assertEqual([round(t.seconds) for t in turns], [60, 60, 30])
 
     def test_subagent_transcript_is_its_own_lane(self):
         sub = next(f for f in self.files if "/subagents/" in f.path)
