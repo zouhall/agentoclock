@@ -118,6 +118,13 @@ class LabelTest(CliCase):
             self.assertNotIn(key.split("=")[-1], out)
         self.assertIn("[redacted]", out)
 
+    def test_case_prints_through_a_pipe_with_a_legacy_encoding(self):
+        env = dict(os.environ, PYTHONPATH=ROOT, PYTHONIOENCODING="cp1252")
+        r = subprocess.run([sys.executable, "-m", "agentoclock", "case", self.export_claim.id, "--home", self.home],
+                           cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr.decode("utf-8", "replace"))
+        self.assertIn("⟦two days⟧", r.stdout.decode("utf-8"))
+
     def test_label_done_turns_markers_into_minutes(self):
         self.run_cli("label", self.export_claim.id, "--kind", "agent_work", "--outcome", "done", "--done", "m01")
         (pair,) = self.rec()["pairs"]
