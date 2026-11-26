@@ -259,7 +259,10 @@ class InstallTest(CliCase):
         for cmd in (["install", "--file", self.target], ["install", "--file", self.target, "--dry-run"],
                     ["uninstall", "--file", self.target]):
             with self.subTest(cmd=cmd):
-                self.assertIn("broken agentoclock markers", self.run_cli(*cmd, code=1))
+                err = self.run_cli(*cmd, code=1)
+                self.assertIn("broken agentoclock markers", err)
+                self.assertIn("Show the person this file and this error. Do not edit the file for them.", err)
+                self.assertNotIn("by hand", err)
                 self.assertEqual(self.file(), broken)
         self.assertIsNone(self.rec()["installed_at"])
         self.assertFalse(os.path.exists(os.path.join(self.home, "install.json")))

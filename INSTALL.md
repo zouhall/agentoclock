@@ -86,6 +86,8 @@ Run `agentoclock install --dry-run`. It lists the instruction files it would cha
 
 The block sits between `<!-- agentoclock:start -->` and `<!-- agentoclock:end -->`. The rest of each file stays as it was. `agentoclock uninstall` removes it.
 
+- If a command says a file has broken agentoclock markers, show the person that file and the error. Do not edit the file for them.
+
 ## 7. Tell them how to check it worked
 
 Tell the person: run `agentoclock again` in two weeks. It rescans and shows how many day-size estimates the agent made per 1,000 messages before and after the install. It also refreshes the block with the new numbers.

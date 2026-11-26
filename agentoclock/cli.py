@@ -70,7 +70,7 @@ def _check_markers(targets: List[str]) -> None:
             bad.append(f"{t}: {ex}")
     if bad:
         raise Fail("these files have broken agentoclock markers, so nothing was written to them:\n  " + "\n  ".join(bad)
-                   + "\nFix the markers by hand (one start line, then one end line, each alone on its line), then run again.")
+                   + "\nShow the person this file and this error. Do not edit the file for them.")
 
 
 def _live_files(p: record.Paths) -> List[str]:
