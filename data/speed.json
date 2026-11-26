@@ -1,0 +1,17 @@
+{
+ "note": "One operator's agent runs, 14 Oct to 25 Nov 2026. A run is one turn, from a request to the agent's answer.",
+ "top": {
+  "runs": 5327,
+  "p50_min": 1.4,
+  "p75_under_min": 4,
+  "p90_under_min": 11,
+  "p99_under_min": 42,
+  "over_60_min_share": 0.004
+ },
+ "sub": {
+  "runs": 3175,
+  "p50_min": 6,
+  "p90_under_min": 43,
+  "p99_under_min": 174
+ }
+}
