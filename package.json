@@ -1,0 +1,19 @@
+{
+  "name": "agentoclock",
+  "version": "0.1.0",
+  "description": "Reads your own Claude Code and Codex logs, measures how fast your agent really works, and leaves that record where the agent reads it.",
+  "license": "MIT",
+  "bin": {
+    "agentoclock": "bin/agentoclock.js"
+  },
+  "files": [
+    "bin/",
+    "agentoclock/*.py",
+    "INSTALL.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=16"
+  }
+}

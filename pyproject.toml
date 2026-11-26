@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agentoclock"
+version = "0.1.0"
+description = "Reads your own Claude Code and Codex logs, measures how fast your agent really works, and leaves that record where the agent reads it."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.9"
+dependencies = []
+classifiers = [
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Environment :: Console",
+]
+
+[project.scripts]
+agentoclock = "agentoclock.cli:main"
+
+[tool.setuptools]
+packages = ["agentoclock"]
