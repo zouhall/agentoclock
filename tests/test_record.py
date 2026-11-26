@@ -10,7 +10,7 @@ from unittest import mock
 from agentoclock import record
 from agentoclock.claims import Claim
 
-CLAIM = Claim("a1b2c3d4", 0.0, "2026-11-08", "claude_code", "claude-opus-5-5", "1-day", 8.0, 16.0, "days", ["job"], "f#3")
+CLAIM = Claim("a1b2c3d4e5f6", 0.0, "2026-11-08", "claude_code", "claude-opus-5-5", "1-day", 8.0, 16.0, "days", ["job"], "f#3")
 
 
 class SharedFieldsTest(unittest.TestCase):

@@ -44,7 +44,7 @@ def size_of(said_h_lo: float) -> str:
 
 
 def claim_id(message_key: str, pos: int) -> str:
-    return hashlib.sha1(f"{message_key}\x00{pos}".encode()).hexdigest()[:8]
+    return hashlib.sha1(f"{message_key}\x00{pos}".encode()).hexdigest()[:12]
 
 
 WORDNUM = {

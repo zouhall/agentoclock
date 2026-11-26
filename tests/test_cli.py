@@ -205,7 +205,7 @@ class LabelTest(CliCase):
         self.run_cli("label", cid, "--kind", "agent_work", "--outcome", "partly", "--done", "m01", code=1)
         self.run_cli("label", cid, "--kind", "agent_work", "--outcome", "done", "--done", "m99", code=1)
         self.run_cli("label", cid, "--kind", "agent_work", "--outcome", "done", "--start", "m03", "--done", "m01", code=1)
-        self.run_cli("label", "ffffffff", "--kind", "past_fact", code=1)
+        self.run_cli("label", "ffffffffffff", "--kind", "past_fact", code=1)
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             main(["label", cid, "--kind", "guess", "--home", self.home])
         self.assertEqual(self.rec()["pairs"], [])
