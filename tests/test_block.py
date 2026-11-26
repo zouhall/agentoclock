@@ -100,5 +100,18 @@ class InstallTest(unittest.TestCase):
             self.assertIn(block.START, f.read())
 
 
+class DefaultTargetsTest(unittest.TestCase):
+    def test_one_file_per_agent_folder_and_linked_files_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b, c, x = (os.path.join(tmp, n) for n in ("claude", "claude-2", "claude-3", "codex"))
+            for d in (a, b, c, x):
+                os.mkdir(d)
+            with open(os.path.join(a, "CLAUDE.md"), "w") as f:
+                f.write("rules\n")
+            os.symlink(os.path.join(a, "CLAUDE.md"), os.path.join(b, "CLAUDE.md"))
+            got = block.default_targets({"claude_code": [a, b, c], "codex": [x]})
+            self.assertEqual(got, [os.path.join(a, "CLAUDE.md"), os.path.join(c, "CLAUDE.md"), os.path.join(x, "AGENTS.md")])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -108,7 +108,7 @@ def _summary(run: ScanRun, p: record.Paths) -> str:
             out.append(f"{name}: none found.")
     b = c["by_size"]
     out.append(f"Estimates found: {c['found']:,} (hours {b['hours']}, days {b['days']}, weeks {b['weeks']}). "
-               f"Day-size or bigger: {_n(c['big_per_1000'])} per 1,000 agent messages.")
+               f"Sized at 8 working hours or more: {_n(c['big_per_1000'])} per 1,000 agent messages.")
     out.append(f"Labeled {len(rec['pairs'])}, pending {c['pending']}.")
     if run.errors:
         out.append(f"{len(run.errors)} files could not be read.")
@@ -125,12 +125,27 @@ def cmd_scan(args) -> int:
     return 0
 
 
+def labeling_order(rows: List[Claim], now: float) -> List[Claim]:
+    """Order claims so that a small labeling budget covers many days.
+
+    One claim per message comes first, with the days in rotation from the newest. Repeats inside one message
+    come after those. Claims from the last 24 hours come last, because their outcome is not in the log yet.
+    """
+    seen_message, slot, keyed = set(), {}, []
+    for c in sorted(rows, key=lambda c: (-c.ts, c.id)):
+        repeat = c.locator in seen_message
+        seen_message.add(c.locator)
+        n = slot.get((repeat, c.date), 0)
+        slot[(repeat, c.date)] = n + 1
+        keyed.append(((c.ts > now - 86400, repeat, n, -c.ts, c.id), c))
+    return [c for _, c in sorted(keyed, key=lambda x: x[0])]
+
+
 def cmd_claims(args) -> int:
     p = _paths(args)
     rec = _need_record(p)
     kinds = {x["id"]: x["kind"] for x in rec.get("pairs", [])}
-    rows = [c for c in record.load_claims(p.claims) if args.all or c.id not in kinds]
-    rows.sort(key=lambda c: (-c.ts, c.id))
+    rows = labeling_order([c for c in record.load_claims(p.claims) if args.all or c.id not in kinds], time.time())
     if not rows:
         print("No unlabeled claims." if not args.all else "No claims.")
         return 0
@@ -213,7 +228,7 @@ def _install_into(p: record.Paths, rec: dict, targets: List[str], dry_run: bool)
 def cmd_install(args) -> int:
     p = _paths(args)
     rec = _need_record(p)
-    targets = [os.path.abspath(os.path.expanduser(f)) for f in (args.file or block.default_targets())]
+    targets = [os.path.abspath(os.path.expanduser(f)) for f in (args.file or block.default_targets(default_roots()))]
     if not targets:
         raise Fail("no target found. Pass --file PATH.")
     written = _install_into(p, rec, targets, args.dry_run)
@@ -232,7 +247,7 @@ def cmd_uninstall(args) -> int:
     if args.file:
         targets = [os.path.abspath(os.path.expanduser(f)) for f in args.file]
     else:
-        targets = _installed_files(p) or [t for t in block.default_targets() if block.has_block(t)]
+        targets = _installed_files(p) or [t for t in block.default_targets(default_roots()) if block.has_block(t)]
     if not targets:
         print("Nothing installed.")
         return 0
@@ -241,7 +256,13 @@ def cmd_uninstall(args) -> int:
         print(f"{'would remove' if args.dry_run else 'removed'}: {t}" if removed else f"no block: {t}")
     if not args.dry_run:
         gone = {os.path.realpath(t) for t in targets}
-        _set_installed_files(p, [f for f in _installed_files(p) if f not in gone])
+        left = [f for f in _installed_files(p) if f not in gone]
+        _set_installed_files(p, left)
+        rec = record.load(p.record)
+        if rec and rec.get("installed_at") and not left:
+            rec["installed_at"] = None
+            record.save(p.record, rec)
+            print("No file holds the block now, so installed_at is cleared.")
     return 0
 
 
@@ -283,8 +304,8 @@ def cmd_status(args) -> int:
     c = rec["claims"]
     print(f"Last scan: {rec['generated_at']}. Claims found {c['found']:,}, labeled {len(rec['pairs'])}, pending {c['pending']}.")
     live = [f for f in _installed_files(p) if block.has_block(f)]
-    if rec.get("installed_at") or live:
-        print(f"Installed {rec.get('installed_at')} in: {', '.join(live) or 'no file holds the block now'}")
+    if live:
+        print(f"Installed {rec.get('installed_at')} in: {', '.join(live)}")
     else:
         print("Not installed.")
     return 0
@@ -313,7 +334,7 @@ def parser() -> argparse.ArgumentParser:
     sp.add_argument("--since", type=float, metavar="DAYS", help="only the last DAYS days")
     sp.add_argument("--json", action="store_true", help="print record.json instead of the summary")
 
-    sp = add("claims", cmd_claims, "list unlabeled estimates, newest first")
+    sp = add("claims", cmd_claims, "list unlabeled estimates, spread over days")
     sp.add_argument("--limit", type=int, default=20)
     sp.add_argument("--all", action="store_true", help="include labeled claims")
 

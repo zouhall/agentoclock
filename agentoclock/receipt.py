@@ -149,7 +149,9 @@ def facts(record):
         "unasked": sum(1 for p in pairs if p.get("asked") is False),
         "rows": rows,
         "turns": speed.get("turns") or 0, "p50": speed.get("p50_min"), "p90": speed.get("p90_min"),
-        "big_claims": (by_size.get("days") or 0) + (by_size.get("weeks") or 0),
+        "labeled": len(record.get("pairs", [])),
+        "big_unchecked": max(0, (by_size.get("days") or 0) + (by_size.get("weeks") or 0)
+                             - sum(1 for p in record.get("pairs", []) if p.get("size") in ("days", "weeks"))),
         "found": claims.get("found") or 0,
     }
 
@@ -171,20 +173,29 @@ def stats(f):
         out.append((fmt_minutes(f["p90"]), "90% of turns finish under this"))
     if f["sized"]:
         out.append(("%d of %d" % (f["unasked"], f["sized"]), "estimates nobody asked for"))
-    elif f["big_claims"]:
-        out.append(("%d" % f["big_claims"], "day-size claims found, unchecked"))
+    elif f["big_unchecked"]:
+        out.append(("{:,}".format(f["big_unchecked"]), "day-size claims not checked yet"))
     return out[:3]
+
+
+def checked_line(f):
+    """What the labels say so far. Shown until there are enough finished jobs for the table."""
+    if not f["labeled"] or f["done"] >= 3:
+        return None
+    return "%d claims checked. %d were agent work, %d finished." % (f["labeled"], f["sized"], f["done"])
 
 
 def render_text(record):
     f = facts(record)
     lines = ["AGENT O'CLOCK"]
     if f["first"] and f["last"]:
-        lines.append("%s to %s, %d turns" % (f["first"], f["last"], f["turns"]))
+        lines.append("{} to {}, {:,} turns".format(f["first"], f["last"], f["turns"]))
     lines.append("")
     lines += headline(f)
     if f["done"] >= 3:
         lines.append("%d inside the estimate. %d late." % (f["in_range"], f["late"]))
+    elif checked_line(f):
+        lines.append(checked_line(f))
     if f["rows"]:
         lines.append("")
         lines.append("%-26s %10s %7s" % ("THE AGENT SAID", "IT TOOK", "x"))
@@ -221,7 +232,7 @@ def _draw(c, f, height):
     c.text(left + 84, y + 14, "AGENT O'CLOCK", 5, INK)
     if f["first"] and f["last"]:
         c.text_right(right, y + 8, "%s to %s" % (f["first"], f["last"]), 3, FAINT)
-        c.text_right(right, y + 42, "%d turns measured" % f["turns"], 3, FAINT)
+        c.text_right(right, y + 42, "{:,} turns measured".format(f["turns"]), 3, FAINT)
     y += 104
     c.dashes(left, y, right - left, FAINT)
     y += 46
@@ -237,6 +248,9 @@ def _draw(c, f, height):
         c.text(left, y + 6, "%d landed inside the estimate. %d ran late." % (f["in_range"], f["late"]), 3, FAINT)
         y += 74
     else:
+        if checked_line(f):
+            c.text(left, y + 6, checked_line(f), 3, FAINT)
+            y += 44
         y += 30
     if f["rows"]:
         c.text(left, y, "THE AGENT SAID", 3, FAINT)

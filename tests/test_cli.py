@@ -9,7 +9,8 @@ import tempfile
 import unittest
 
 from agentoclock import record
-from agentoclock.cli import main
+from agentoclock.claims import Claim
+from agentoclock.cli import labeling_order, main
 
 import fixtures as F
 
@@ -95,7 +96,7 @@ class LabelTest(CliCase):
         self.export_claim = next(c for c in record.load_claims(os.path.join(self.home, "claims.jsonl"))
                                  if c.phrase == "two days")
 
-    def test_claims_lists_unlabeled_newest_first(self):
+    def test_claims_lists_unlabeled(self):
         lines = self.run_cli("claims").splitlines()
         self.assertEqual(len(lines), 3)
         self.assertTrue(lines[0].endswith("3-day"))
@@ -194,6 +195,33 @@ class InstallTest(CliCase):
         self.home = os.path.join(self.tmp.name, "empty")
         self.run_cli("card", code=1)
         self.run_cli("claims", code=1)
+
+
+class LabelingOrderTest(unittest.TestCase):
+    DAY = 86400.0
+
+    def claim(self, cid, day, message):
+        return Claim(id=cid, ts=day * self.DAY, date="day-%d" % day, agent="claude_code", model=None, phrase="2 days",
+                     said_h_lo=16.0, said_h_hi=16.0, size="days", rules=["of_work"], locator="log.jsonl#%d" % message)
+
+    def test_days_rotate_and_repeats_and_fresh_claims_come_last(self):
+        rows = [
+            self.claim("a", 9, 1), self.claim("b", 9, 1), self.claim("c", 9, 2),
+            self.claim("d", 5, 3), self.claim("e", 3, 4), self.claim("f", 10, 5),
+        ]
+        order = [c.id for c in labeling_order(rows, now=10.5 * self.DAY)]
+        self.assertEqual(order, ["a", "d", "e", "c", "b", "f"])
+
+
+class UninstallTest(CliCase):
+    def test_uninstalling_the_last_file_clears_installed_at(self):
+        self.scan()
+        target = os.path.join(self.tmp.name, "CLAUDE.md")
+        self.run_cli("install", "--file", target)
+        self.assertTrue(self.rec()["installed_at"])
+        self.run_cli("uninstall", "--file", target)
+        self.assertIsNone(self.rec()["installed_at"])
+        self.assertIn("Not installed.", self.run_cli("status"))
 
 
 if __name__ == "__main__":

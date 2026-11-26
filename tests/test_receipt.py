@@ -38,6 +38,14 @@ class ReceiptTest(unittest.TestCase):
         text = receipt.render_text(record)
         self.assertIn("Half of my agent's turns", text)
         self.assertNotIn("THE AGENT SAID", text)
+        self.assertIn("5,327 turns", text)
+        self.assertIn("36         day-size claims not checked yet", text)
+
+    def test_labels_without_finished_jobs_still_show_up(self):
+        quote = {"id": "q1", "size": "days", "kind": "offer_copy", "outcome": None, "asked": False}
+        text = receipt.render_text(dict(self.record, pairs=[quote, dict(quote, id="q2")]))
+        self.assertIn("2 claims checked. 0 were agent work, 0 finished.", text)
+        self.assertIn("34         day-size claims not checked yet", text)
 
     def test_png_is_written_for_a_full_and_an_empty_record(self):
         full = os.path.join(self.tmp.name, "full.png")

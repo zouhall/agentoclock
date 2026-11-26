@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import os
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from .record import BIG_SIZES, atomic_write, done_pairs
 
@@ -113,9 +113,15 @@ def has_block(path: str) -> bool:
     return find(read(path)) is not None
 
 
-def default_targets() -> List[str]:
-    home = os.path.expanduser("~")
-    claude = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(home, ".claude")
-    codex = os.environ.get("CODEX_HOME") or os.path.join(home, ".codex")
-    pairs = [(claude, "CLAUDE.md"), (codex, "AGENTS.md")]
-    return [os.path.join(d, name) for d, name in pairs if os.path.isdir(d)]
+def default_targets(roots: Dict[str, Sequence[str]]) -> List[str]:
+    """One instruction file per agent folder that the scan reads, without files that are links to each other."""
+    names = {"claude_code": "CLAUDE.md", "codex": "AGENTS.md"}
+    seen, out = set(), []
+    for agent, name in names.items():
+        for root in roots.get(agent, ()):
+            path = os.path.join(root, name)
+            real = os.path.realpath(path)
+            if real not in seen:
+                seen.add(real)
+                out.append(path)
+    return out

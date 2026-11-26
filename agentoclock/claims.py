@@ -235,6 +235,20 @@ def _candidates(text: str):
                 break
 
 
+QUOTE_OPEN, QUOTE_CLOSE = "\u201c", "\u201d"
+
+
+def quoted(text: str, start: int) -> bool:
+    """True when the match repeats someone's words: inside quotes or a code span, or on a blockquote line."""
+    line_s = text.rfind("\n", 0, start) + 1
+    before = text[line_s:start]
+    if before.lstrip().startswith(">"):
+        return True
+    if before.count('"') % 2 or before.count("`") % 2:
+        return True
+    return before.rfind(QUOTE_OPEN) > before.rfind(QUOTE_CLOSE)
+
+
 def find_claims(text: str) -> List[Hit]:
     """Every kept estimate of an hour or more in one agent message, in text order."""
     if not text or not HINT.search(text):
@@ -248,7 +262,7 @@ def find_claims(text: str) -> List[Hit]:
         start += len(raw) - len(raw.lstrip())
         end = start + len(phrase)
         rules = strict_rules(text, start, end, phrase)
-        if keep(text, start, end, rules):
+        if keep(text, start, end, rules) and not quoted(text, start):
             out.append(Hit(start, end, phrase[:40], round(lo, 3), round(max(lo, hi), 3), unit, rules))
     out.sort(key=lambda h: h.pos)
     return out

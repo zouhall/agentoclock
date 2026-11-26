@@ -152,7 +152,7 @@ def render(case: Case, more: bool = False) -> str:
     lines = [
         f"Claim {c.id} | {c.date} | {c.agent} | {c.model or 'unknown model'} | "
         f"{'subagent run' if case.lane == 'sub' else 'top-level session'}",
-        f"Said: \"{c.phrase}\" = {said} working hours (size {c.size}). Rules: {', '.join(c.rules)}.",
+        f"Said: \"{c.phrase}\" = {said} working hours (size {c.size}).",
     ]
     if case.turn_min is not None:
         lines.append(f"The turn that holds this claim ran {span(case.turn_min)}.")

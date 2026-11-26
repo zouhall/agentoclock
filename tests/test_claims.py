@@ -73,5 +73,22 @@ class HoursTest(unittest.TestCase):
         self.assertRegex(a, r"^[0-9a-f]{8}$")
 
 
+class QuotedTest(unittest.TestCase):
+    def test_an_estimate_in_the_agents_own_words_is_kept(self):
+        self.assertEqual(len(find_claims("This is about two days of work for the export.")), 1)
+
+    def test_an_estimate_that_repeats_someones_words_is_dropped(self):
+        for text in (
+            'Earlier I wrote "this is about two days of work" for the export.',
+            "The old plan said `about two days of work` for the export.",
+            "> This is about two days of work for the export.",
+            "Earlier I wrote \u201cthis is about two days of work\u201d for the export.",
+        ):
+            self.assertEqual(find_claims(text), [], text)
+
+    def test_a_closed_quote_earlier_on_the_line_does_not_hide_the_estimate(self):
+        self.assertEqual(len(find_claims('You asked for "the export". This is about two days of work.')), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
