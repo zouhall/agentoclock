@@ -103,6 +103,22 @@ def locked(path: str) -> Iterator[None]:
         os.close(fd)
 
 
+REPLACE_TRIES = 40
+
+
+def _replace(src: str, dst: str) -> None:
+    """os.replace, tried again for up to 2 s. On Windows a process that has dst open for reading, such as a
+    status or claims command, makes the replace fail until it closes the file."""
+    for attempt in range(REPLACE_TRIES):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if attempt == REPLACE_TRIES - 1:
+                raise
+            time.sleep(0.05)
+
+
 def atomic_write(path: str, text: str) -> None:
     """Write text to path through a temp file and a rename. Follows a symlink to its target."""
     real = os.path.realpath(path)
@@ -119,7 +135,7 @@ def atomic_write(path: str, text: str) -> None:
         with os.fdopen(fd, "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
             f.write(text)
         os.chmod(tmp, mode)
-        os.replace(tmp, real)
+        _replace(tmp, real)
     except BaseException:
         if os.path.exists(tmp):
             os.unlink(tmp)

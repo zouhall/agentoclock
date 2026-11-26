@@ -1,6 +1,11 @@
 from __future__ import annotations
 
+import os
+import tempfile
+import threading
+import time
 import unittest
+from unittest import mock
 
 from agentoclock import record
 from agentoclock.claims import Claim
@@ -52,6 +57,48 @@ class PairTest(unittest.TestCase):
         for kw in bad:
             with self.subTest(**{k: str(v) for k, v in kw.items()}), self.assertRaises(record.LabelError):
                 record.make_pair(CLAIM, **kw)
+
+
+class AtomicWriteTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self.tmp.name, "record.json")
+        with open(self.path, "w") as f:
+            f.write("old\n")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def read(self):
+        with open(self.path) as f:
+            return f.read()
+
+    def test_a_file_that_is_busy_for_a_moment_is_still_replaced(self):
+        real, calls = os.replace, []
+
+        def busy_twice(src, dst):
+            calls.append(dst)
+            if len(calls) < 3:
+                raise PermissionError(13, "Access is denied")
+            real(src, dst)
+
+        with mock.patch.object(record.os, "replace", busy_twice):
+            record.atomic_write(self.path, "new\n")
+        self.assertEqual((self.read(), len(calls)), ("new\n", 3))
+        self.assertEqual(sorted(os.listdir(self.tmp.name)), ["record.json"])
+
+    @unittest.skipUnless(os.name == "nt", "only Windows refuses to replace a file that a reader has open")
+    def test_a_reader_that_holds_the_file_does_not_fail_the_write(self):
+        reader = open(self.path)
+        closer = threading.Timer(0.3, reader.close)
+        closer.start()
+        try:
+            t0 = time.monotonic()
+            record.atomic_write(self.path, "new\n")
+            self.assertGreater(time.monotonic() - t0, 0.2)
+        finally:
+            closer.join()
+        self.assertEqual(self.read(), "new\n")
 
 
 if __name__ == "__main__":
