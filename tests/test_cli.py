@@ -212,6 +212,11 @@ class LabelingOrderTest(unittest.TestCase):
         order = [c.id for c in labeling_order(rows, now=10.5 * self.DAY)]
         self.assertEqual(order, ["a", "d", "e", "c", "b", "f"])
 
+    def test_a_message_that_already_has_a_label_waits_until_the_others_are_done(self):
+        rows = [self.claim("b", 9, 1), self.claim("c", 9, 2), self.claim("d", 5, 3)]
+        order = [c.id for c in labeling_order(rows, 10.5 * self.DAY, labeled_messages={"log.jsonl#1"})]
+        self.assertEqual(order, ["c", "d", "b"])
+
 
 class UninstallTest(CliCase):
     def test_uninstalling_the_last_file_clears_installed_at(self):

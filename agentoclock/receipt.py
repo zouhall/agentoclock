@@ -198,9 +198,9 @@ def render_text(record):
         lines.append(checked_line(f))
     if f["rows"]:
         lines.append("")
-        lines.append("%-26s %10s %7s" % ("THE AGENT SAID", "IT TOOK", "x"))
+        lines.append("%-24s %10s %9s" % ("THE AGENT SAID", "IT TOOK", "SAID/TOOK"))
         for p in f["rows"]:
-            lines.append("%-26s %10s %7s" % ('"%s"' % p["phrase"][:24], fmt_minutes(p["took_min"]), fmt_ratio(p["ratio"]).replace("×", "x")))
+            lines.append("%-24s %10s %9s" % ('"%s"' % p["phrase"][:22], fmt_minutes(p["took_min"]), fmt_ratio(p["ratio"]).replace("×", "x")))
     lines.append("")
     for value, label in stats(f):
         lines.append("%-10s %s" % (value, label))
@@ -255,7 +255,7 @@ def _draw(c, f, height):
     if f["rows"]:
         c.text(left, y, "THE AGENT SAID", 3, FAINT)
         c.text_right(right - 190, y, "IT TOOK", 3, FAINT)
-        c.text_right(right, y, "RATIO", 3, FAINT)
+        c.text_right(right, y, "SAID/TOOK", 3, FAINT)
         y += 38
         c.dashes(left, y, right - left, FAINT)
         y += 16

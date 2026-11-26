@@ -90,5 +90,10 @@ class QuotedTest(unittest.TestCase):
         self.assertEqual(len(find_claims('You asked for "the export". This is about two days of work.')), 1)
 
 
+class NotTimeTest(unittest.TestCase):
+    def test_a_fraction_is_not_a_duration(self):
+        self.assertEqual(find_claims("Use a three-quarter view. About three quarters of the work is in the importer."), [])
+
+
 if __name__ == "__main__":
     unittest.main()

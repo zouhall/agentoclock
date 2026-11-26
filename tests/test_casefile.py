@@ -39,5 +39,11 @@ class RedactTest(unittest.TestCase):
         self.assertLess(len(out), 700)
 
 
+class PrivateDetailTest(unittest.TestCase):
+    def test_emails_and_ip_addresses_are_masked(self):
+        mail = "sam" + "@" + "example.org"
+        self.assertEqual(redact(f"mail {mail} from 10.0.0.12 now"), "mail [redacted] from [redacted] now")
+
+
 if __name__ == "__main__":
     unittest.main()

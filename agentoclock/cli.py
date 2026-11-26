@@ -125,13 +125,14 @@ def cmd_scan(args) -> int:
     return 0
 
 
-def labeling_order(rows: List[Claim], now: float) -> List[Claim]:
+def labeling_order(rows: List[Claim], now: float, labeled_messages=frozenset()) -> List[Claim]:
     """Order claims so that a small labeling budget covers many days.
 
-    One claim per message comes first, with the days in rotation from the newest. Repeats inside one message
-    come after those. Claims from the last 24 hours come last, because their outcome is not in the log yet.
+    One claim per message comes first, with the days in rotation from the newest. A second claim from a message,
+    or any claim from a message that already has a label, comes after those. Claims from the last 24 hours come
+    last, because their outcome is not in the log yet.
     """
-    seen_message, slot, keyed = set(), {}, []
+    seen_message, slot, keyed = set(labeled_messages), {}, []
     for c in sorted(rows, key=lambda c: (-c.ts, c.id)):
         repeat = c.locator in seen_message
         seen_message.add(c.locator)
@@ -145,7 +146,9 @@ def cmd_claims(args) -> int:
     p = _paths(args)
     rec = _need_record(p)
     kinds = {x["id"]: x["kind"] for x in rec.get("pairs", [])}
-    rows = labeling_order([c for c in record.load_claims(p.claims) if args.all or c.id not in kinds], time.time())
+    claims = record.load_claims(p.claims)
+    labeled_messages = set() if args.all else {c.locator for c in claims if c.id in kinds}
+    rows = labeling_order([c for c in claims if args.all or c.id not in kinds], time.time(), labeled_messages)
     if not rows:
         print("No unlabeled claims." if not args.all else "No claims.")
         return 0
@@ -220,7 +223,8 @@ def _install_into(p: record.Paths, rec: dict, targets: List[str], dry_run: bool)
     written = []
     for t in targets:
         action = block.install(t, text, dry_run=dry_run)
-        print(f"{'would be ' if dry_run else ''}{action}: {t}")
+        link = f" (a link to {os.path.realpath(t)})" if os.path.islink(t) else ""
+        print(f"{'would be ' if dry_run else ''}{action}: {t}{link}")
         written.append(os.path.realpath(t))
     return written
 

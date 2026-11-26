@@ -64,7 +64,6 @@ UNIT_H = [
     (r"(?:working|business|full|solid)\s+days?", DAY_H, "day"),
     (r"(?:agent|AI)[- ]?hours?", 1, "hour"),
     (r"(?:agent|AI)[- ]?minutes?", 1 / 60, "minute"),
-    (r"quarters?", 3 * MONTH_H, "quarter"),
     (r"months?|mois", MONTH_H, "month"),
     (r"sprints?", 2 * WEEK_H, "sprint"),
     (r"weeks?|wks?|semaines?", WEEK_H, "week"),

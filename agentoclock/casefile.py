@@ -27,6 +27,8 @@ REDACTIONS = [
     re.compile(r"\b(?:glpat|npm|hf)[-_][A-Za-z0-9_\-]{16,}"),
     re.compile(r"\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]*"),
     re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=\-]{6,}"),
+    re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b"),
+    re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b"),
 ]
 SECRET_PAIR = re.compile(
     r"(?i)([\w.\-]*(?:password|passwd|pwd|secret|token|api[_\-]?key|apikey|access[_\-]?key|private[_\-]?key|auth|credential)[\w.\-]*"
