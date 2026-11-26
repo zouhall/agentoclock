@@ -18,11 +18,11 @@ def _num(x: float) -> str:
 
 
 def fmt_duration(minutes: float) -> str:
-    """8 min, 1.9 h, 2.1 days. Elapsed time, so a day is 24 h here."""
+    """8 min, 1.9 h, 50.6 h, 6 days. Hours run up to 100, so elapsed days are not mixed up with a job sized in days."""
     if round(minutes, 1) < 60:
         return f"{_num(minutes)} min"
     hours = minutes / 60
-    if round(hours, 1) < 24:
+    if round(hours, 1) < 100:
         return f"{_num(hours)} h"
     days = _num(hours / 24)
     return f"{days} day" if days == "1" else f"{days} days"
