@@ -5,6 +5,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -134,7 +135,9 @@ class MalformedLogTest(CliCase):
             F._write(os.path.join(self.claude, "projects", "bad", "bad%d.jsonl" % i), [line])
         for i, line in enumerate(codex):
             F._write(os.path.join(self.codex, "sessions", "2026", "11", "22", "rollout-bad%d.jsonl" % i), [line])
-        self.assertIn("7 files could not be read", self.scan())
+        unreadable = re.search(r"(\d+) files could not be read", self.scan())
+        # Python 3.14 parses the deeply nested line, which older versions refuse. Either way the scan goes on.
+        self.assertIn(unreadable and unreadable.group(1), ("6", "7"))
         self.assertEqual([x["agent_messages"] for x in self.rec()["sources"]], [5, 3])
 
     def test_a_file_that_vanishes_after_listing_is_skipped(self):
