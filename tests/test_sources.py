@@ -19,7 +19,7 @@ class ClaudeTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def top(self):
-        main = next(f for f in self.files if "/subagents/" not in f.path)
+        main = next(f for f in self.files if "/subagents/" not in f.path.replace(os.sep, "/"))
         return S.streams(S.read_file(main))["top"]
 
     def test_prompt_versus_tool_result_and_meta(self):
@@ -66,7 +66,7 @@ class ClaudeTest(unittest.TestCase):
         self.assertEqual([round(t.seconds) for t in S.build_turns(S.CLAUDE, "top", msgs)], [60, 120, 60])
 
     def test_subagent_transcript_is_its_own_lane(self):
-        sub = next(f for f in self.files if "/subagents/" in f.path)
+        sub = next(f for f in self.files if "/subagents/" in f.path.replace(os.sep, "/"))
         by = S.streams(S.read_file(sub))
         self.assertEqual(list(by), ["sub"])
         self.assertEqual([round(t.seconds) for t in S.build_turns(S.CLAUDE, "sub", by["sub"])], [120])

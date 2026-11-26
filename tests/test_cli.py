@@ -282,7 +282,7 @@ class InstallTest(CliCase):
         card = self.run_cli("card")
         self.assertTrue(card.startswith("<!-- agentoclock:start -->"))
         self.run_cli("install", "--file", self.target)
-        self.assertIn(self.target, self.run_cli("status"))
+        self.assertIn(os.path.realpath(self.target), self.run_cli("status"))
 
     def test_commands_need_a_scan_first(self):
         self.home = os.path.join(self.tmp.name, "empty")
