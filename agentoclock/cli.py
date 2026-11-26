@@ -309,7 +309,7 @@ def _uninstall(p: record.Paths, args) -> int:
         removed = block.uninstall(t, dry_run=args.dry_run)
         print(f"{'would remove' if args.dry_run else 'removed'}: {t}" if removed else f"no block: {t}")
         real = os.path.realpath(t)
-        if removed and not args.dry_run and real in created and block.read(real) == "":
+        if removed and not args.dry_run and real in created and block.read(real) in ("", block.BOM):
             os.remove(real)
             print(f"deleted: {t} (install created it, and it is empty now)")
     if not args.dry_run:

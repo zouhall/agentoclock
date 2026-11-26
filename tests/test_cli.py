@@ -392,6 +392,19 @@ class UninstallTest(CliCase):
         self.run_cli("uninstall", "--file", empty)
         self.assertEqual(os.path.getsize(empty), 0)
 
+    def test_a_byte_order_mark_an_editor_added_blocks_nothing(self):
+        self.scan()
+        made = os.path.join(self.tmp.name, "CLAUDE.md")
+        self.run_cli("install", "--file", made)
+        with open(made, "rb") as f:
+            data = f.read()
+        with open(made, "wb") as f:
+            f.write("﻿".encode() + data)
+        self.assertIn("unchanged", self.run_cli("install", "--file", made))
+        self.assertIn(os.path.realpath(made), self.run_cli("status"))
+        self.run_cli("uninstall")
+        self.assertFalse(os.path.exists(made))
+
     def test_uninstalling_the_last_file_clears_installed_at(self):
         self.scan()
         target = os.path.join(self.tmp.name, "CLAUDE.md")

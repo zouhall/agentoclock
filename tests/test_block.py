@@ -135,6 +135,44 @@ class InstallTest(unittest.TestCase):
                 self.assertTrue(block.uninstall(self.path))
                 self.assertEqual(self.get().decode(), after)
 
+    def test_markers_inside_a_code_fence_are_the_persons_example(self):
+        S, E = block.START, block.END
+        for fence, close in (("```", "```"), ("~~~", "~~~"), ("````markdown", "````")):
+            original = f"# Rules\n\nThe block looks like this:\n\n{fence}\n{S}\nexample\n{E}\n{close}\n\nBe kind.\n"
+            with self.subTest(fence=fence):
+                self.put(original.encode())
+                self.assertFalse(block.has_block(self.path))
+                self.assertEqual(block.install(self.path, self.block), "appended")
+                self.assertEqual(block.install(self.path, self.block), "unchanged")
+                self.assertEqual(self.get().decode().count(S), 2)
+                self.assertTrue(block.uninstall(self.path))
+                self.assertEqual(self.get(), original.encode())
+                self.assertFalse(block.uninstall(self.path))
+
+    def test_a_fenced_example_beside_a_real_block_is_left_alone(self):
+        S, E = block.START, block.END
+        example = f"```\n{S}\nexample\n{E}\n```\n"
+        self.put((example + f"\n{S}\nold\n{E}\n").encode())
+        self.assertEqual(block.install(self.path, self.block), "replaced")
+        self.assertEqual(self.get().decode(), example + "\n" + self.block + "\n")
+
+    def test_a_fence_that_never_closes_does_not_hide_the_block(self):
+        self.put(b"```\nunclosed\n")
+        self.assertEqual(block.install(self.path, self.block), "appended")
+        self.assertEqual(block.install(self.path, self.block), "unchanged")
+        self.assertTrue(block.uninstall(self.path))
+        self.assertEqual(self.get(), b"```\nunclosed\n")
+
+    def test_a_byte_order_mark_before_the_start_marker_is_kept(self):
+        bom = "﻿".encode()
+        self.put(bom + (block.render(rec(sub_turns=5)) + "\n").encode())
+        self.assertTrue(block.has_block(self.path))
+        self.assertEqual(block.install(self.path, self.block), "replaced")
+        self.assertEqual(self.get(), bom + (self.block + "\n").encode())
+        self.assertEqual(block.install(self.path, self.block), "unchanged")
+        self.assertTrue(block.uninstall(self.path))
+        self.assertEqual(self.get(), bom)
+
     def test_symlink_stays_a_symlink(self):
         real = os.path.join(self.tmp.name, "shared.md")
         with open(real, "w") as f:

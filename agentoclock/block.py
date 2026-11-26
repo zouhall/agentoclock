@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from .record import BIG_SIZES, atomic_write, done_pairs
@@ -67,20 +68,49 @@ class BlockError(ValueError):
     """The file has markers that do not form exactly one block. Nothing may be written to it."""
 
 
+FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
+BOM = "﻿"
+
+
+def _closes(line: str, fence: str) -> bool:
+    m = FENCE.match(line)
+    return bool(m) and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not line[m.end():].strip()
+
+
+def _fenced(lines: List[str]) -> List[bool]:
+    """Which lines sit inside a ``` or ~~~ code fence, fence lines included. A fence that never closes is plain
+    text, so that a block appended after it still counts."""
+    inside, i = [False] * len(lines), 0
+    while i < len(lines):
+        m = FENCE.match(lines[i])
+        close = next((j for j in range(i + 1, len(lines)) if _closes(lines[j], m.group(1))), None) if m else None
+        if close is None:
+            i += 1
+            continue
+        inside[i:close + 1] = [True] * (close + 1 - i)
+        i = close + 1
+    return inside
+
+
 def find(content: str) -> Optional[Tuple[int, int]]:
     """(start, end) of the managed block, end just past the end marker. None when the file has no marker.
 
-    A marker counts only when it is alone on its line. Any other mix of markers raises BlockError,
-    because guessing where the block ends could delete the person's own lines.
+    A marker counts only when it is alone on its line, outside a code fence. A byte order mark that an editor put
+    before line one is not part of the line. Any other mix of markers raises BlockError, because guessing where the
+    block ends could delete the person's own lines.
     """
-    starts, ends, pos = [], [], 0
-    for line in content.split("\n"):
-        body = line[:-1] if line.endswith("\r") else line
-        if body == START:
+    lines = content.split("\n")
+    bodies = [line[:-1] if line.endswith("\r") else line for line in lines]
+    bom = len(BOM) if bodies[0].startswith(BOM) else 0
+    bodies[0] = bodies[0][bom:]
+    starts, ends, pos = [], [], bom
+    for line, body, fenced in zip(lines, bodies, _fenced(bodies)):
+        if body == START and not fenced:
             starts.append(pos)
-        elif body == END:
+        elif body == END and not fenced:
             ends.append(pos + len(END))
-        pos += len(line) + 1
+        pos += len(line) + 1 - bom
+        bom = 0
     if not starts and not ends:
         return None
     if len(starts) != 1 or len(ends) != 1 or ends[0] < starts[0]:
