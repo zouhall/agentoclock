@@ -123,8 +123,13 @@ def without_block(content: str) -> Tuple[str, bool]:
 
 
 def install(path: str, block: str, dry_run: bool = False) -> str:
-    """Write the block into path. Raises BlockError, before writing, when the file's markers are broken."""
+    """Write the block into path. Raises BlockError, before writing, when the file's markers are broken.
+
+    The action is "created" only when no file was there before.
+    """
     new, action = with_block(read(path), block)
+    if action == "created" and os.path.lexists(path):
+        action = "appended"
     if action != "unchanged" and not dry_run:
         atomic_write(path, new)
     return action

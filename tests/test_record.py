@@ -32,6 +32,9 @@ class PairTest(unittest.TestCase):
                                    "kind", "outcome", "asked", "took_min", "ratio", "verdict"])
         self.assertEqual((p["took_min"], p["ratio"], p["verdict"]), (10.0, 48.0, "early"))
 
+    def test_a_very_short_job_is_stored_as_at_least_a_tenth_of_a_minute(self):
+        self.assertEqual(record.make_pair(CLAIM, "agent_work", "done", took_min=0.02)["took_min"], 0.1)
+
     def test_verdicts(self):
         self.assertEqual(record.verdict(8, 16, 479), "early")
         self.assertEqual(record.verdict(8, 16, 480), "in_range")

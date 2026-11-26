@@ -343,6 +343,26 @@ class LockTest(CliCase):
 
 
 class UninstallTest(CliCase):
+    def test_uninstall_deletes_only_an_empty_file_that_install_created(self):
+        self.scan()
+        made = os.path.join(self.tmp.name, "CLAUDE.md")
+        self.run_cli("install", "--file", made)
+        self.run_cli("uninstall", "--file", made)
+        self.assertFalse(os.path.exists(made))
+
+        self.run_cli("install", "--file", made)
+        with open(made, "a") as f:
+            f.write("# Mine\n")
+        self.run_cli("uninstall")
+        with open(made) as f:
+            self.assertEqual(f.read(), "# Mine\n")
+
+        empty = os.path.join(self.tmp.name, "AGENTS.md")
+        open(empty, "w").close()
+        self.run_cli("install", "--file", empty)
+        self.run_cli("uninstall", "--file", empty)
+        self.assertEqual(os.path.getsize(empty), 0)
+
     def test_uninstalling_the_last_file_clears_installed_at(self):
         self.scan()
         target = os.path.join(self.tmp.name, "CLAUDE.md")

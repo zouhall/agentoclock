@@ -7,7 +7,7 @@ import os
 import sys
 import time
 from multiprocessing import Pool
-from typing import List, NamedTuple, Optional
+from typing import Dict, List, NamedTuple, Optional
 
 from . import __version__, block, record
 from .casefile import CaseError, load_case, marker_ts, render as render_case
@@ -47,12 +47,17 @@ def _find_claim(p: record.Paths, cid: str) -> Claim:
 
 
 def _installed_files(p: record.Paths) -> List[str]:
-    data = record.load(p.install) or {}
-    return data.get("files", [])
+    return (record.load(p.install) or {}).get("files", [])
 
 
-def _set_installed_files(p: record.Paths, files: List[str]) -> None:
-    record.atomic_write(p.install, json.dumps({"files": sorted(set(files))}, indent=2) + "\n")
+def _created_files(p: record.Paths) -> List[str]:
+    """Installed files that did not exist before install wrote them."""
+    return (record.load(p.install) or {}).get("created", [])
+
+
+def _set_installed_files(p: record.Paths, files: List[str], created: List[str]) -> None:
+    files = sorted(set(files))
+    record.atomic_write(p.install, json.dumps({"files": files, "created": sorted(set(created) & set(files))}, indent=2) + "\n")
 
 
 def _check_markers(targets: List[str]) -> None:
@@ -244,15 +249,16 @@ def cmd_card(args) -> int:
     return 0
 
 
-def _install_into(p: record.Paths, rec: dict, targets: List[str], dry_run: bool) -> List[str]:
+def _install_into(p: record.Paths, rec: dict, targets: List[str], dry_run: bool) -> Dict[str, str]:
+    """{real path: action} for each target."""
     text = block.render(rec)
-    written = []
+    actions = {}
     for t in targets:
         action = block.install(t, text, dry_run=dry_run)
         link = f" (a link to {os.path.realpath(t)})" if os.path.islink(t) else ""
         print(f"{'would be ' if dry_run else ''}{action}: {t}{link}")
-        written.append(os.path.realpath(t))
-    return written
+        actions[os.path.realpath(t)] = action
+    return actions
 
 
 def cmd_install(args) -> int:
@@ -267,10 +273,11 @@ def _install(p: record.Paths, args) -> int:
     if not targets:
         raise Fail("no target found. Pass --file PATH.")
     _check_markers(targets)
-    written = _install_into(p, rec, targets, args.dry_run)
+    actions = _install_into(p, rec, targets, args.dry_run)
     if args.dry_run:
         return 0
-    _set_installed_files(p, _installed_files(p) + written)
+    created = [f for f, a in actions.items() if a == "created"]
+    _set_installed_files(p, _installed_files(p) + list(actions), _created_files(p) + created)
     if not rec.get("installed_at"):
         rec["installed_at"] = record.iso(time.time())
         record.save(p.record, rec)
@@ -297,13 +304,18 @@ def _uninstall(p: record.Paths, args) -> int:
     if not targets:
         print("Nothing installed.")
         return 0
+    created = _created_files(p)
     for t in targets:
         removed = block.uninstall(t, dry_run=args.dry_run)
         print(f"{'would remove' if args.dry_run else 'removed'}: {t}" if removed else f"no block: {t}")
+        real = os.path.realpath(t)
+        if removed and not args.dry_run and real in created and block.read(real) == "":
+            os.remove(real)
+            print(f"deleted: {t} (install created it, and it is empty now)")
     if not args.dry_run:
         gone = {os.path.realpath(t) for t in targets}
         left = [f for f in _installed_files(p) if f not in gone]
-        _set_installed_files(p, left)
+        _set_installed_files(p, left, created)
         rec = record.load(p.record)
         if rec and rec.get("installed_at") and not left:
             rec["installed_at"] = None
