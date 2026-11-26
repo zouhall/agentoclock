@@ -198,12 +198,29 @@ code {
 }
 
 .wordmark {
-  font-family: var(--sans);
-  font-weight: 600;
-  font-size: 1.1875rem;
-  letter-spacing: -0.02em;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6em;
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: 1.3125rem;
+  letter-spacing: -0.04em;
   text-decoration: none;
   white-space: nowrap;
+}
+
+.wordmark .gap {
+  flex: none;
+  width: auto;
+  height: 0.62em;
+}
+
+.gap-said {
+  fill: currentColor;
+}
+
+.gap-took {
+  fill: var(--accent);
 }
 
 .wordmark .tick {

@@ -204,7 +204,9 @@ def _draw(c, f, height):
         c.rect(i, 40, 12, 8, BG)
         c.rect(i + 12, height - 48, 12, 8, BG)
     y = 96
-    c.text(left, y + 14, "AGENT O'CLOCK", 5, INK)
+    c.rect(left, y + 15, 57, 12, INK)  # the logo: a long bar for said, a short one for took
+    c.rect(left, y + 36, 18, 12, ACCENT)
+    c.text(left + 78, y + 14, "AGENT O'CLOCK", 5, INK)
     if f["first"] and f["last"]:
         c.text_right(right, y + 8, "%s to %s" % (f["first"], f["last"]), 3, FAINT)
         c.text_right(right, y + 42, "{:,} turns measured".format(f["turns"]), 3, FAINT)
