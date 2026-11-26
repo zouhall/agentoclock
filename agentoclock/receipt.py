@@ -6,7 +6,6 @@ It shows numbers, fixed labels and the matched duration phrase. Nothing else fro
 """
 from __future__ import annotations
 
-import math
 import struct
 import unicodedata
 import zlib
@@ -77,26 +76,6 @@ class Canvas:
         while xx < x + w:
             self.rect(xx, y, min(on, x + w - xx), thick, color)
             xx += on + off
-
-    def ring(self, cx, cy, r, stroke, color):
-        """Anti-alias-free ring, good enough at the sizes used here."""
-        ro, ri = r + stroke / 2.0, r - stroke / 2.0
-        for yy in range(int(cy - ro) - 1, int(cy + ro) + 2):
-            for xx in range(int(cx - ro) - 1, int(cx + ro) + 2):
-                d2 = (xx + 0.5 - cx) ** 2 + (yy + 0.5 - cy) ** 2
-                if ri * ri <= d2 <= ro * ro:
-                    self.rect(xx, yy, 1, 1, color)
-
-    def stroke(self, x0, y0, x1, y1, width, color):
-        """A thick line with round caps."""
-        r = width / 2.0
-        dx, dy = x1 - x0, y1 - y0
-        L2 = dx * dx + dy * dy or 1.0
-        for yy in range(int(min(y0, y1) - r) - 1, int(max(y0, y1) + r) + 2):
-            for xx in range(int(min(x0, x1) - r) - 1, int(max(x0, x1) + r) + 2):
-                t = max(0.0, min(1.0, ((xx + 0.5 - x0) * dx + (yy + 0.5 - y0) * dy) / L2))
-                if (xx + 0.5 - x0 - t * dx) ** 2 + (yy + 0.5 - y0 - t * dy) ** 2 <= r * r:
-                    self.rect(xx, yy, 1, 1, color)
 
     def png(self):
         raw = bytearray()
@@ -216,17 +195,6 @@ def render_text(record):
     return plain("\n".join(lines))
 
 
-def _mark(c, cx, cy, r, color, accent):
-    """The logo: a ring, one hand, and the apostrophe outside the ring."""
-    w = r * 0.32
-    a = math.radians(32)
-    c.ring(cx, cy, r, w, color)
-    c.stroke(cx, cy, cx + r * 0.5 * math.sin(a), cy - r * 0.5 * math.cos(a), w, color)
-    b = math.radians(28)
-    c.stroke(cx + (r * 1.37) * math.sin(a), cy - (r * 1.37) * math.cos(a),
-             cx + (r * 1.74) * math.sin(b), cy - (r * 1.74) * math.cos(b), w, accent)
-
-
 def _draw(c, f, height):
     """Draw the whole receipt and return the y where it ends. Called twice: once to measure, once for real."""
     W, M, PW, pad = 1200, 60, 1080, 56
@@ -236,8 +204,7 @@ def _draw(c, f, height):
         c.rect(i, 40, 12, 8, BG)
         c.rect(i + 12, height - 48, 12, 8, BG)
     y = 96
-    _mark(c, left + 30, y + 34, 26, INK, ACCENT)
-    c.text(left + 84, y + 14, "AGENT O'CLOCK", 5, INK)
+    c.text(left, y + 14, "AGENT O'CLOCK", 5, INK)
     if f["first"] and f["last"]:
         c.text_right(right, y + 8, "%s to %s" % (f["first"], f["last"]), 3, FAINT)
         c.text_right(right, y + 42, "{:,} turns measured".format(f["turns"]), 3, FAINT)

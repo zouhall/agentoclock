@@ -1,7 +1,7 @@
 """Draw the said-versus-took chart from data/jobs.csv.
 
 usage: python3 scripts/make_chart.py
-Writes assets/chart-light.svg and assets/chart-dark.svg, and prints the headline numbers.
+Writes assets/chart-light.svg, assets/chart-dark.svg and assets/chart-site.svg, and prints the headline numbers.
 Standard library only.
 """
 import csv
@@ -14,6 +14,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 THEMES = {
     "light": {"text": "#1F2328", "muted": "#656D76", "grid": "#D8DEE4", "surface": "#FFFFFF", "said": "#2F6FDE", "took": "#E8450F"},
     "dark": {"text": "#E6EDF3", "muted": "#8B949E", "grid": "#30363D", "surface": "#0D1117", "said": "#4F8FE8", "took": "#EE5A2E"},
+    # agentoclock.com: ink, paper and one accent. The hollow pill and the filled dot carry the two series.
+    "site": {"text": "#F2EEE6", "muted": "#8C8679", "grid": "#2B2B2F", "surface": "#0D0D0F", "said": "#B9B3A6", "took": "#FF4F1F",
+             "font": "ui-monospace,'SF Mono','Cascadia Mono',Menlo,Consolas,monospace"},
 }
 FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif"
 W, LABEL_W, TRACK_X0, TRACK_X1 = 880, 196, 212, 716
@@ -62,7 +65,7 @@ def draw(rows, c):
     h = TOP + ROW_H * len(rows) + 46
     o = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" font-family="%s" font-size="12.5" role="img" '
          'aria-label="Said versus took for %d finished jobs. The agent said more than the job took in %d of them.">' % (
-             W, h, W, h, FONT, len(rows), sum(1 for r in rows if r["ratio"] > 1))]
+             W, h, W, h, c.get("font", FONT), len(rows), sum(1 for r in rows if r["ratio"] > 1))]
     # legend: two series, so always present
     o.append('<rect x="1" y="9" width="24" height="10" rx="5" fill="none" stroke="%s" stroke-width="2"/>' % c["said"])
     o.append('<text x="33" y="18" fill="%s"><tspan font-weight="600">Said</tspan><tspan fill="%s">  the agent\'s estimate, one day counted as 8 working hours</tspan></text>' % (c["text"], c["muted"]))
