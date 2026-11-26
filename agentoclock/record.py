@@ -49,46 +49,58 @@ def paths(home: Optional[str] = None) -> Paths:
     return Paths(h, j("record.json"), j("claims.jsonl"), j("install.json"), j("receipt.png"), j("lock"))
 
 
-LOCK_WAIT, LOCK_STALE = 30.0, 180.0
+LOCK_WAIT = 30.0
 
+if os.name == "nt":
+    import msvcrt
 
-def _remove_if_stale(path: str) -> None:
-    try:
-        if time.time() - os.path.getmtime(path) > LOCK_STALE:
-            os.remove(path)
-    except OSError:
-        pass  # released or taken over by someone else meanwhile
+    def _try_lock(fd: int) -> bool:
+        os.lseek(fd, 0, os.SEEK_SET)
+        try:
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        except OSError:
+            return False
+        return True
+
+    def _unlock(fd: int) -> None:
+        os.lseek(fd, 0, os.SEEK_SET)
+        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+else:
+    import fcntl
+
+    def _try_lock(fd: int) -> bool:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False
+        return True
+
+    def _unlock(fd: int) -> None:
+        fcntl.flock(fd, fcntl.LOCK_UN)
 
 
 @contextlib.contextmanager
 def locked(path: str) -> Iterator[None]:
-    """Hold the home folder's lock file around a load, change and save. Standard library only, so it works on
-    Linux, macOS and Windows. A lock older than LOCK_STALE seconds belongs to a process that died, and is taken over."""
+    """Hold the home folder's lock around a load, change and save.
+
+    The lock is the operating system's lock on a file that is never deleted, so the system frees it when its
+    holder exits or dies, and a lock can have only one holder.
+    """
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    deadline = time.monotonic() + LOCK_WAIT
-    while True:
-        try:
-            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
-            break
-        except FileExistsError:
-            pass
-        except PermissionError:  # Windows, while the holder deletes the file
-            if not os.path.exists(path):
-                raise
-        _remove_if_stale(path)
-        if time.monotonic() > deadline:
-            raise LockError(f"another agentoclock command is still running (it holds {path}). "
-                            "If none is running, delete that file and try again.")
-        time.sleep(0.05)
+    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
     try:
-        os.write(fd, f"{os.getpid()}\n".encode())
+        deadline = time.monotonic() + LOCK_WAIT
+        while not _try_lock(fd):
+            if time.monotonic() > deadline:
+                raise LockError("another agentoclock command is still running. Wait for it to finish, then run this "
+                                "command again.")
+            time.sleep(0.05)
+        try:
+            yield
+        finally:
+            _unlock(fd)
     finally:
         os.close(fd)
-    try:
-        yield
-    finally:
-        with contextlib.suppress(FileNotFoundError):
-            os.remove(path)
 
 
 def atomic_write(path: str, text: str) -> None:

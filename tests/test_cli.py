@@ -330,18 +330,28 @@ class LockTest(CliCase):
                 self.assertEqual(p.returncode, 0, err)
             self.assertEqual(sorted((p["id"], p["kind"]) for p in self.rec()["pairs"]), sorted((i, kind) for i in ids))
 
-    def test_a_dead_lock_is_taken_over_and_a_live_one_stops_the_command(self):
+    def test_a_live_holder_stops_the_command_and_a_killed_one_frees_the_lock_at_once(self):
         self.scan()
         cid = self.claim_ids()[0]
-        lock = os.path.join(self.home, "lock")
-        open(lock, "w").close()
-        old = time.time() - record.LOCK_STALE - 60
-        os.utime(lock, (old, old))
-        self.run_cli("label", cid, "--kind", "past_fact")
-        self.assertFalse(os.path.exists(lock))
-        open(lock, "w").close()
-        with mock.patch.object(record, "LOCK_WAIT", 0.2):
-            self.assertIn("still running", self.run_cli("label", cid, "--kind", "not_estimate", code=1))
+        hold = "import sys, time\nfrom agentoclock import record\nwith record.locked(sys.argv[1]):\n" \
+               "    print('held', flush=True)\n    time.sleep(600)\n"
+        holder = subprocess.Popen([sys.executable, "-c", hold, os.path.join(self.home, "lock")], cwd=ROOT,
+                                  env=dict(os.environ, PYTHONPATH=ROOT), stdout=subprocess.PIPE)
+        try:
+            self.assertEqual(holder.stdout.readline().strip(), b"held")
+            with mock.patch.object(record, "LOCK_WAIT", 0.2):
+                err = self.run_cli("label", cid, "--kind", "not_estimate", code=1)
+            self.assertIn("still running", err)
+            self.assertNotIn("delete", err)
+            self.assertNotIn(self.home, err)
+        finally:
+            holder.kill()
+            holder.wait()
+            holder.stdout.close()
+        t0 = time.monotonic()
+        with mock.patch.object(record, "LOCK_WAIT", 10.0):
+            self.run_cli("label", cid, "--kind", "past_fact")
+        self.assertLess(time.monotonic() - t0, 5.0)
         self.assertEqual([p["kind"] for p in self.rec()["pairs"]], ["past_fact"])
 
 
