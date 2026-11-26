@@ -235,22 +235,16 @@ def read_codex(path: str) -> List[Tuple[str, Message]]:
                 continue
             loc = f"{path}#{n}"
             fast = CODEX_HEAD.match(line)
-            if fast and fast.group(2) != "message":
-                ptype = fast.group(2)
-                ts = parse_ts(fast.group(1))
-                if ts is None or ptype in CODEX_SKIP:
+            if fast and fast.group(2) != "message":  # tool lines can be megabytes; skip the JSON parse
+                ts, ptype, p = parse_ts(fast.group(1)), fast.group(2), {}
+            else:
+                try:
+                    d = json.loads(line)
+                except ValueError:
                     continue
-                role = "user" if ptype.endswith("_output") else "assistant"
-                out.append((lane, Message(ts, role, "tool", "", model if role == "assistant" else None, loc)))
-                continue
-            try:
-                d = json.loads(line)
-            except ValueError:
-                continue
-            p = d.get("payload") or {}
-            ts = parse_ts(d.get("timestamp"))
-            ptype = p.get("type")
-            if ts is None or ptype in CODEX_SKIP or not ptype:
+                p = d.get("payload") or {}
+                ts, ptype = parse_ts(d.get("timestamp")), p.get("type")
+            if ts is None or not ptype or ptype in CODEX_SKIP:
                 continue
             if ptype != "message":
                 role = "user" if ptype.endswith("_output") else "assistant"

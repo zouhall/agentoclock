@@ -9,7 +9,7 @@ import json
 import os
 import tempfile
 from datetime import datetime, timezone
-from typing import Dict, Iterable, List, NamedTuple, Optional, Sequence
+from typing import Iterable, List, NamedTuple, Optional, Sequence
 
 from .claims import Claim
 from .sources import FileResult
