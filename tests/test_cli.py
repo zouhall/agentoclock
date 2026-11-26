@@ -185,7 +185,7 @@ class LabelTest(CliCase):
         (pair,) = self.rec()["pairs"]
         self.assertEqual(pair["took_min"], 9.9)
         self.assertEqual(pair["verdict"], "early")
-        self.assertEqual(pair["ratio"], round(16 * 60 / (595 / 60), 2))
+        self.assertEqual(pair["ratio"], round(16 * 60 / 9.9, 2))
         self.assertEqual(self.rec()["claims"]["pending"], 2)
         self.run_cli("label", self.export_claim.id, "--kind", "agent_work", "--outcome", "done",
                      "--start", "m02", "--done", "m03")

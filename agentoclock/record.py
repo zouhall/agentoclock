@@ -221,9 +221,10 @@ def make_pair(claim: Claim, kind: str, outcome: Optional[str] = None, asked: boo
     pair.update({"kind": kind, "outcome": outcome, "asked": bool(asked),
                  "took_min": None, "ratio": None, "verdict": None})
     if outcome == "done":
-        pair["took_min"] = max(0.1, round(took_min, 1))
-        pair["ratio"] = round(claim.said_h_lo * 60 / took_min, 2)
-        pair["verdict"] = verdict(claim.said_h_lo, claim.said_h_hi, took_min)
+        took = max(0.1, round(took_min, 1))  # the stored minutes, so ratio and verdict agree with them
+        pair["took_min"] = took
+        pair["ratio"] = round(claim.said_h_lo * 60 / took, 2)
+        pair["verdict"] = verdict(claim.said_h_lo, claim.said_h_hi, took)
     return pair
 
 
