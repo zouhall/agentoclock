@@ -1,0 +1,12 @@
+// Deploys the landing page in site/ to agentoclock.com as static files. No server code runs.
+{
+  "name": "agentoclock",
+  "compatibility_date": "2026-11-23",
+  "assets": { "directory": "site" },
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "agentoclock.com", "custom_domain": true },
+    { "pattern": "www.agentoclock.com", "custom_domain": true }
+  ]
+}
