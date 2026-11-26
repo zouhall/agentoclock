@@ -2,7 +2,23 @@
   "name": "agentoclock",
   "version": "0.1.0",
   "description": "Reads your own Claude Code and Codex logs, measures how fast your agent really works, and leaves that record where the agent reads it.",
+  "keywords": [
+    "claude-code",
+    "codex",
+    "coding-agents",
+    "time-estimates",
+    "developer-tools"
+  ],
+  "homepage": "https://agentoclock.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zouhall/agentoclock.git"
+  },
+  "bugs": {
+    "url": "https://github.com/zouhall/agentoclock/issues"
+  },
   "license": "MIT",
+  "author": "Skander Ben Hamda",
   "bin": {
     "agentoclock": "bin/agentoclock.js"
   },

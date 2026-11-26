@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/lockup-dark.svg">
-    <img src="assets/lockup.svg" alt="Agent O'Clock" width="400">
+    <source media="(prefers-color-scheme: dark)" srcset="https://agentoclock.com/assets/lockup-dark.svg">
+    <img src="https://agentoclock.com/assets/lockup.svg" alt="Agent O'Clock" width="400">
   </picture>
 </p>
 
@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/receipt-example.png" alt="An Agent O'Clock receipt. 16 of 22 jobs finished before the agent's own lowest estimate." width="560">
+  <img src="https://agentoclock.com/assets/receipt-example.png" alt="An Agent O'Clock receipt. 16 of 22 jobs finished before the agent's own lowest estimate." width="560">
 </p>
 
 <p align="center"><sub>The receipt from the study behind this project. Yours comes from your own logs.</sub></p>
@@ -188,8 +188,8 @@ The source is six weeks of real client work by one operator, from 14 October to 
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/chart-dark.svg">
-    <img src="assets/chart-light.svg" alt="Said versus took for 22 finished jobs, on a log scale. The largest gap is 49 times and the smallest is 0.4 times." width="880">
+    <source media="(prefers-color-scheme: dark)" srcset="https://agentoclock.com/assets/chart-dark.svg">
+    <img src="https://agentoclock.com/assets/chart-light.svg" alt="Said versus took for 22 finished jobs, on a log scale. The largest gap is 49 times and the smallest is 0.4 times." width="880">
   </picture>
 </p>
 
