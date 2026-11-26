@@ -103,9 +103,10 @@ def _run_scan(args) -> ScanRun:
         results = [scan_file(j) for j in jobs]
     results.sort(key=lambda r: r.path)
     claims = [c for r in results for c in r.claims]
-    rec = record.build(results, record.load(p.record), time.time())
-    record.save_claims(p.claims, claims)
-    record.save(p.record, rec)
+    with record.locked(p.lock):
+        rec = record.build(results, record.load(p.record), time.time())
+        record.save_claims(p.claims, claims)
+        record.save(p.record, rec)
     errors = [r.error for r in results if r.error]
     return ScanRun(rec, results, claims, errors, time.time() - t0)
 
@@ -192,7 +193,7 @@ def cmd_case(args) -> int:
 
 def cmd_label(args) -> int:
     p = _paths(args)
-    rec = _need_record(p)
+    _need_record(p)
     claim = _find_claim(p, args.id)
     took = None
     if args.start and not args.done:
@@ -210,8 +211,10 @@ def cmd_label(args) -> int:
         pair = record.make_pair(claim, args.kind, args.outcome, args.asked == "yes", took)
     except record.LabelError as ex:
         raise Fail(str(ex))
-    record.put_pair(rec, pair, record.load_claims(p.claims))
-    record.save(p.record, rec)
+    with record.locked(p.lock):
+        rec = _need_record(p)
+        record.put_pair(rec, pair, record.load_claims(p.claims))
+        record.save(p.record, rec)
     msg = f"Labeled {claim.id}: {pair['kind']}"
     if pair["outcome"]:
         msg += f", {pair['outcome']}"
@@ -251,6 +254,11 @@ def _install_into(p: record.Paths, rec: dict, targets: List[str], dry_run: bool)
 
 def cmd_install(args) -> int:
     p = _paths(args)
+    with record.locked(p.lock):
+        return _install(p, args)
+
+
+def _install(p: record.Paths, args) -> int:
     rec = _need_record(p)
     targets = [os.path.abspath(os.path.expanduser(f)) for f in (args.file or block.default_targets(default_roots()))]
     if not targets:
@@ -269,6 +277,11 @@ def cmd_install(args) -> int:
 
 def cmd_uninstall(args) -> int:
     p = _paths(args)
+    with record.locked(p.lock):
+        return _uninstall(p, args)
+
+
+def _uninstall(p: record.Paths, args) -> int:
     if args.file:
         targets = [os.path.abspath(os.path.expanduser(f)) for f in args.file]
     else:
@@ -312,10 +325,11 @@ def cmd_again(args) -> int:
           f"({sp.big_before} in {sp.messages_before:,} messages).")
     print(f"After:  {_n(c['big_per_1000_after'])} day-size estimates per 1,000 agent messages "
           f"({sp.big_after} in {sp.messages_after:,} messages).")
-    live = _live_files(p)
-    if live:
-        print()
-        _install_into(p, rec, live, dry_run=False)
+    with record.locked(p.lock):
+        live = _live_files(p)
+        if live:
+            print()
+            _install_into(p, rec, live, dry_run=False)
     return 0
 
 
@@ -408,7 +422,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = parser().parse_args(argv)
     try:
         return args.fn(args)
-    except Fail as ex:
+    except (Fail, record.LockError) as ex:
         print(f"agentoclock: {ex}", file=sys.stderr)
         return 1
     except BrokenPipeError:

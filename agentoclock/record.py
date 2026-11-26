@@ -5,11 +5,13 @@ It holds numbers, fixed labels and the matched duration phrase. No paths, no pro
 from __future__ import annotations
 
 import bisect
+import contextlib
 import json
 import os
 import tempfile
+import time
 from datetime import datetime, timezone
-from typing import Iterable, List, NamedTuple, Optional, Sequence
+from typing import Iterable, Iterator, List, NamedTuple, Optional, Sequence
 
 from .claims import Claim
 from .sources import FileResult
@@ -27,18 +29,65 @@ class LabelError(ValueError):
     pass
 
 
+class LockError(RuntimeError):
+    pass
+
+
 class Paths(NamedTuple):
     home: str
     record: str
     claims: str
     install: str
     receipt: str
+    lock: str
 
 
 def paths(home: Optional[str] = None) -> Paths:
     h = os.path.abspath(os.path.expanduser(home or os.environ.get("AGENTOCLOCK_HOME") or "~/.agentoclock"))
     j = lambda name: os.path.join(h, name)  # noqa: E731
-    return Paths(h, j("record.json"), j("claims.jsonl"), j("install.json"), j("receipt.png"))
+    return Paths(h, j("record.json"), j("claims.jsonl"), j("install.json"), j("receipt.png"), j("lock"))
+
+
+LOCK_WAIT, LOCK_STALE = 30.0, 180.0
+
+
+def _remove_if_stale(path: str) -> None:
+    try:
+        if time.time() - os.path.getmtime(path) > LOCK_STALE:
+            os.remove(path)
+    except OSError:
+        pass  # released or taken over by someone else meanwhile
+
+
+@contextlib.contextmanager
+def locked(path: str) -> Iterator[None]:
+    """Hold the home folder's lock file around a load, change and save. Standard library only, so it works on
+    Linux, macOS and Windows. A lock older than LOCK_STALE seconds belongs to a process that died, and is taken over."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    deadline = time.monotonic() + LOCK_WAIT
+    while True:
+        try:
+            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+            break
+        except FileExistsError:
+            pass
+        except PermissionError:  # Windows, while the holder deletes the file
+            if not os.path.exists(path):
+                raise
+        _remove_if_stale(path)
+        if time.monotonic() > deadline:
+            raise LockError(f"another agentoclock command is still running (it holds {path}). "
+                            "If none is running, delete that file and try again.")
+        time.sleep(0.05)
+    try:
+        os.write(fd, f"{os.getpid()}\n".encode())
+    finally:
+        os.close(fd)
+    try:
+        yield
+    finally:
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(path)
 
 
 def atomic_write(path: str, text: str) -> None:

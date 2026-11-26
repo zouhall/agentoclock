@@ -5,14 +5,20 @@ import contextlib
 import io
 import json
 import os
+import subprocess
+import sys
 import tempfile
+import time
 import unittest
+from unittest import mock
 
 from agentoclock import record
 from agentoclock.claims import Claim
 from agentoclock.cli import labeling_order, main
 
 import fixtures as F
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 class CliCase(unittest.TestCase):
@@ -241,6 +247,40 @@ class LabelingOrderTest(unittest.TestCase):
         rows = [self.claim("b", 9, 1), self.claim("c", 9, 2), self.claim("d", 5, 3)]
         order = [c.id for c in labeling_order(rows, 10.5 * self.DAY, labeled_messages={"log.jsonl#1"})]
         self.assertEqual(order, ["c", "d", "b"])
+
+
+class LockTest(CliCase):
+    def test_labels_from_parallel_processes_are_all_kept(self):
+        rows = [F.c_user(0, "Size the parts.")]
+        rows += [F.c_asst(10 + i, f"Part {i}: about {i + 2} days of work.") for i in range(12)]
+        F._write(os.path.join(self.claude, "projects", "p", "parts.jsonl"), rows)
+        self.scan()
+        ids = [c.id for c in record.load_claims(os.path.join(self.home, "claims.jsonl")) if c.phrase.endswith(" days")
+               and c.phrase != "two days"]
+        self.assertEqual(len(ids), 12)
+        env = dict(os.environ, PYTHONPATH=ROOT)
+        for kind in ("past_fact", "not_estimate", "offer_copy"):
+            procs = [subprocess.Popen([sys.executable, "-m", "agentoclock", "label", cid, "--kind", kind,
+                                       "--home", self.home], cwd=ROOT, env=env,
+                                      stdout=subprocess.DEVNULL, stderr=subprocess.PIPE) for cid in ids]
+            for p in procs:
+                _, err = p.communicate(timeout=60)
+                self.assertEqual(p.returncode, 0, err)
+            self.assertEqual(sorted((p["id"], p["kind"]) for p in self.rec()["pairs"]), sorted((i, kind) for i in ids))
+
+    def test_a_dead_lock_is_taken_over_and_a_live_one_stops_the_command(self):
+        self.scan()
+        cid = self.claim_ids()[0]
+        lock = os.path.join(self.home, "lock")
+        open(lock, "w").close()
+        old = time.time() - record.LOCK_STALE - 60
+        os.utime(lock, (old, old))
+        self.run_cli("label", cid, "--kind", "past_fact")
+        self.assertFalse(os.path.exists(lock))
+        open(lock, "w").close()
+        with mock.patch.object(record, "LOCK_WAIT", 0.2):
+            self.assertIn("still running", self.run_cli("label", cid, "--kind", "not_estimate", code=1))
+        self.assertEqual([p["kind"] for p in self.rec()["pairs"]], ["past_fact"])
 
 
 class UninstallTest(CliCase):
