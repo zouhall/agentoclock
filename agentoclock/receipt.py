@@ -105,7 +105,7 @@ def fmt_minutes(minutes):
         return "%s min" % _num(max(0.1, minutes))
     if minutes < 60:
         return "%d min" % round(minutes)
-    if minutes < 48 * 60:
+    if minutes < 100 * 60:
         return "%s h" % _num(minutes / 60.0)
     return "%s days" % _num(minutes / 1440.0)
 

@@ -1,6 +1,6 @@
 # Agents quote human time for agent work
 
-Status: problem statement, 25 Nov 2026. Agent O'Clock v0.1 is the first attempt at the fix, and it is untested on other machines.
+Status: problem statement, 25 Nov 2026. Agent O'Clock v0.1 is the first attempt at the fix, and it is untested on other machines. It covers the record and the default, and leaves the clock to tools that exist.
 
 ## The problem
 
@@ -18,7 +18,7 @@ Source: six weeks of real client work by one person who runs many agents (14 Oct
 
 - 141 candidate messages held 86 real work estimates. Two of those were totals of other estimates and were dropped. The other 84 cover 65 distinct jobs.
 - In 50 of the 65 jobs, nobody asked for the estimate.
-- 40 estimates named no unit owner, 22 said "agent hours", and 3 said "engineer-days".
+- Of the 65 jobs, 40 were sized with no unit owner, 22 in "agent hours", and 3 in "engineer-days".
 - 22 jobs finished, 11 finished in part, 30 never started, and 2 are unknown.
 
 For the 22 finished jobs, "said" counts a day as 8 working hours and "took" is wall clock from the go signal to the done report.
@@ -77,7 +77,7 @@ None of the 30 joke posts has data.
 
 ## Prior work
 
-A search on 25 Nov 2026 covered 63 GitHub queries, 172 issues, and 2,531 X posts. The problem is named, measured in labs, and partly tooled. No project found has field data or wide use.
+A search on 25 Nov 2026 covered 63 GitHub queries, 172 issues, and 2,531 X posts across two pulls, the 2,025 above plus a second search. The problem is named, measured in labs, and partly tooled. No project found has field data or wide use.
 
 **Named.** Martin Monperrus calls it the "anthropocentric time bias" in ["Coding Agents Have Completely Wrong Sense of Time"](https://www.monperrus.net/martin/coding-agents-sense-of-time). His post lists these fixes: ban the unit, inject elapsed time on each turn, timestamp tool results, and log durations to feed them back.
 
@@ -86,7 +86,7 @@ A search on 25 Nov 2026 covered 63 GitHub queries, 172 issues, and 2,531 X posts
 - ["Can LLMs Perceive Time?"](https://arxiv.org/abs/2604.00010) (Garikaparthi, ICLR 2026 workshop): 68 tasks, estimates 4 to 7 times too long, 5 to 10 times in agent settings.
 - ["AgentTime: Can Agents Estimate and Control Their Own Runtime?"](https://arxiv.org/html/2610.09944v1) (October 2026, [code](https://github.com/michaelofengenden/agenttimebench)): 222 tasks. This paper grew from the MATS study above. Its authors report that the GPT-6 family leads on time awareness.
 
-**The vendor rule.** Claude Code 2.0.43 (November 2025) added a "Planning without timelines" section to its system prompt: "Never suggest timelines like 'this will take 2-3 weeks'". The operator's agents still sized 65 jobs in six weeks. Three issues on `anthropics/claude-code` report the problem: [#8952](https://github.com/anthropics/claude-code/issues/8952) and [#55576](https://github.com/anthropics/claude-code/issues/55576) were closed as not planned, and [#107727](https://github.com/anthropics/claude-code/issues/107727) is open. A request for timestamps, [#44763](https://github.com/anthropics/claude-code/issues/44763), has 43 comments.
+**The vendor rule.** Claude Code 2.0.43 (November 2025) added a "Planning without timelines" section to its system prompt: "Never suggest timelines like 'this will take 2-3 weeks'". The line is not in version 2.1.325, from November 2026. This study did not check which sessions ran with it. Three issues on `anthropics/claude-code` report the problem: [#8952](https://github.com/anthropics/claude-code/issues/8952) and [#55576](https://github.com/anthropics/claude-code/issues/55576) were closed as not planned, and [#107727](https://github.com/anthropics/claude-code/issues/107727) is open. A request for timestamps, [#44763](https://github.com/anthropics/claude-code/issues/44763), has 43 comments.
 
 **Tools.**
 
@@ -135,7 +135,7 @@ The record must start with raw speed. Six weeks of heavy use produced only 22 fi
 ## What a fix must do
 
 - **Install with one paste.** The person pastes one prompt. The agent then reads its own history on that machine and shows the person their own numbers. gstack and gbrain install this way.
-- **Stay local.** The tool makes no network calls, and nothing is shared unless the person chooses to share. One local scanner is the only thing that reads messages. Its output holds numbers and fixed labels only, because masking alone cannot make an excerpt safe.
+- **Stay local.** The tool makes no network calls, and nothing is shared unless the person chooses to share. One local scanner is the only thing that reads messages. Its output holds numbers, fixed labels and the matched duration phrase, because masking alone cannot make an excerpt safe.
 - **Work from plain log files.** Claude Code and Codex come first. It must not depend on one vendor.
 - **Keep the rule short.** Know that you are fast. Know your record. Do not state big numbers with confidence.
 - **Be measurable.** The same audit, run again later, shows whether the gap closed.

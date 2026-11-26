@@ -22,7 +22,7 @@ def done(size, took):
 
 class RenderTest(unittest.TestCase):
     def test_durations(self):
-        cases = {8: "8 min", 1.4: "1.4 min", 114: "1.9 h", 60: "1 h", 3024: "2.1 days", 1440: "1 day", 0.04: "0 min"}
+        cases = {8: "8 min", 1.4: "1.4 min", 114: "1.9 h", 60: "1 h", 3024: "50.4 h", 1440: "24 h", 8640: "6 days", 0.04: "0 min"}
         for minutes, text in cases.items():
             self.assertEqual(block.fmt_duration(minutes), text)
 
@@ -39,7 +39,7 @@ class RenderTest(unittest.TestCase):
         pairs = [done("days", 10), done("weeks", 2900), done("days", 120), done("hours", 8), done("hours", 30),
                  {"size": "hours", "outcome": "partly", "took_min": None}]
         text = block.render(rec(pairs=pairs))
-        self.assertIn("- Jobs sized in days took 10 min to 2 days (3 finished jobs).", text)
+        self.assertIn("- Jobs sized in days took 10 min to 48.3 h (3 finished jobs).", text)
         self.assertNotIn("Jobs sized in hours", text)
         text = block.render(rec(pairs=pairs + [done("hours", 200)]))
         self.assertIn("- Jobs sized in hours took 8 min to 3.3 h (3 finished jobs).", text)

@@ -79,7 +79,7 @@ class ReceiptTest(unittest.TestCase):
         self.assertEqual(receipt.fmt_minutes(1.4), "1.4 min")
         self.assertEqual(receipt.fmt_minutes(29.2), "29 min")
         self.assertEqual(receipt.fmt_minutes(234), "3.9 h")
-        self.assertEqual(receipt.fmt_minutes(3 * 1440), "3 days")
+        self.assertEqual(receipt.fmt_minutes(6 * 1440), "6 days")
         self.assertEqual(receipt.fmt_ratio(48.98), "49×")
         self.assertEqual(receipt.fmt_ratio(0.37), "0.4×")
 

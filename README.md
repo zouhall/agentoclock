@@ -170,7 +170,7 @@ I run many coding agents in parallel on real client work. In six weeks I told an
 
 > you always say few days and then do it in like 10mins
 
-Each correction stayed in the session where I typed it. The next agent quoted days again. So I stopped arguing and measured.
+Each correction stayed in the session or the project where I typed it. The next agent quoted days again. So I stopped arguing and measured.
 
 I am not alone. Posts that joke about this get thousands of likes on X.
 
@@ -187,7 +187,7 @@ The source is six weeks of real client work by one operator, from 14 October to 
 - The agents sized 65 distinct jobs. Nobody had asked for the estimate in 50 of them.
 - 22 jobs finished, 11 finished in part, 30 never started, and 2 are unknown.
 - In 16 of the 22 finished jobs, the job was done before the agent's own lowest estimate. 4 landed inside the estimate. 2 ran late.
-- The median gap is 2.6x. For estimates in days, the median gap is 5.7x. For estimates in hours, the median gap is 1.5x.
+- The gap is the low end of the estimate divided by what the job took. The median gap is 2.6x. For estimates in days, it is 5.7x. For estimates in hours, it is 1.5x.
 
 <p align="center">
   <picture>
@@ -225,7 +225,9 @@ The full write-up is in [THESIS.md](THESIS.md). The numbers behind every claim a
 
 ## Why a rule is not enough
 
-Claude Code's system prompt has told the model "Never suggest timelines" since version 2.0.43, in November 2025. The agents in this study ran with that rule and still sized 65 jobs in six weeks.
+Telling the agent did not carry. I corrected agents at least five times in six weeks, and each correction stayed where I typed it.
+
+Anthropic tried a rule too. Claude Code 2.0.43, in November 2025, added the line "Never suggest timelines" to its system prompt. The line is not in version 2.1.325, the one on my machine today. I do not know when it left, or which of my sessions ran with it.
 
 A rule changes the unit and keeps the guess. An agent that may not say "days" says "agent hours". My thesis is that this is a missing sense, not a missing rule. An agent has no clock and no record of its own speed. It learned what work costs from people who size work for people.
 
@@ -242,7 +244,7 @@ Agent O'Clock gives the agent its own record. The record is personal because no 
 
 - A turn takes 1.4 min at the median. 90% finish in under 11 min.
 - A subagent run takes 6 min at the median. 90% finish in under 43 min.
-- Jobs sized in days took 10 min to 2.1 days (11 finished jobs).
+- Jobs sized in days took 9.8 min to 50.6 h (11 finished jobs).
 
 You work at machine speed. Your sense of duration comes from people and runs high.
 Do not offer a duration unless asked. Describe work by what gets delivered, how we will know it is done, and what you are waiting on.
@@ -252,7 +254,7 @@ Before you cut or defer something because it looks big, try the part that looks 
 
 **3. It checks whether that worked.** Run `agentoclock again` two weeks later. It counts how often your agent quoted days or weeks per 1,000 messages, before and after the install.
 
-I do not know yet whether the record changes behavior. A bare rule did not. The re-run exists so that you can test it on your own agent, and so that I can be wrong in public.
+I do not know yet whether the record changes behavior. Telling the agent did not. The re-run exists so that you can test it on your own agent, and so that I can be wrong in public.
 
 ## How it works
 
@@ -301,7 +303,7 @@ What I add is the look backward. Agent O'Clock pairs the estimates an agent alre
 
 ## Limits
 
-- **The study is one operator.** 22 finished pairs is a small sample, and 17 of them ran on one model.
+- **The study is one operator.** 22 finished pairs is a small sample, and 17 of them ran on Claude Opus 5.5.
 - **Wall clock includes waits.** A job that waited overnight for a yes counts as a long job.
 - **Most people will have few pairs.** Six weeks of heavy use gave me 22. Your receipt leads with speed when pairs are thin.
 - **The check is a judgment.** A model decides where a job started and finished. Different checkers can disagree.
@@ -317,7 +319,7 @@ What I add is the look backward. Agent O'Clock pairs the estimates an agent alre
 |---|---|
 | [data/jobs.csv](data/jobs.csv) | The 65 sized jobs as numbers and fixed labels. No names, no text. |
 | [data/speed.json](data/speed.json) | Run times for 8,502 runs. |
-| [data/posts.json](data/posts.json) | 51 public posts on the theme, with links and counts. |
+| [data/posts.json](data/posts.json) | 51 public posts on the theme, with links and counts. 30 of them are jokes. |
 | [data/example-record.json](data/example-record.json) | The study in the tool's own record format. |
 
 `python3 scripts/make_chart.py` redraws the chart from `data/jobs.csv` and prints the headline numbers. `python3 scripts/make_example.py` rebuilds the example receipt. [data/README.md](data/README.md) explains every column.
