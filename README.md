@@ -150,16 +150,19 @@ Tell the person: run `agentoclock again` in two weeks. It rescans and shows how 
 
 </details>
 
-To run it by hand, clone the repo and run the commands from the repo folder.
+To run it by hand, use the package from PyPI or from npm.
 
 ```
-git clone https://github.com/zouhall/agentoclock
-cd agentoclock
-python3 -m agentoclock scan
-python3 -m agentoclock receipt
+pipx run agentoclock scan
+pipx run agentoclock receipt
 ```
 
-Agent O'Clock needs Python 3.9 or newer and nothing else. It is not on PyPI or npm yet.
+```
+npx agentoclock scan
+npx agentoclock receipt
+```
+
+Agent O'Clock needs Python 3.9 or newer and nothing else. The npm package is a small launcher that runs the same Python code.
 
 ## Why I built this
 
